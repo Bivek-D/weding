@@ -1,5 +1,5 @@
 {
-  "_note": "Per-couple content. Photos: put the files in public/photos and list them under 'photos' as { \"src\": \"/photos/name.jpg\", \"alt\": \"...\" }; an entry without a src shows an empty frame. An event's end time is optional. An event's pin is its latitude,longitude on Google Maps. Contacts: { \"name\": \"...\", \"role\": \"Groom's family\", \"phone\": \"+91 ...\" }; one without a phone number is not shown.",
+  "_note": "Per-couple content. Photos: put the files in public/photos and list them under 'photos' as { \"src\": \"/photos/name.jpg\", \"alt\": \"...\" }; an entry without a src shows an empty frame; focus is which part stays when the print crops it, 0 the top to 100 the foot. An event's end time is optional. An event's pin is its latitude,longitude on Google Maps. Contacts: { \"name\": \"...\", \"role\": \"Groom's family\", \"phone\": \"+91 ...\" }; one without a phone number is not shown.",
   "groom": {
     "name": "Ansuma", "full": "Ansuma Basumatary",
     "parents": { "of": "Son of", "names": ["Bhanumati Basumatary", "Late Hareswar Basumatary"] }
@@ -36,11 +36,11 @@
     }
   ],
   "photos": [
-    { "src": "", "alt": "" },
-    { "src": "", "alt": "" },
-    { "src": "", "alt": "" },
-    { "src": "", "alt": "" },
-    { "src": "", "alt": "" }
+    { "src": "/photos/smiling.webp", "alt": "Ansuma and Hemolota smiling, leaning on a garden rail", "focus": 70 },
+    { "src": "/photos/walking.webp", "alt": "Ansuma and Hemolota walking hand in hand", "focus": 100 },
+    { "src": "/photos/arm-in-arm.webp", "alt": "Ansuma and Hemolota arm in arm in a garden", "focus": 100 },
+    { "src": "/photos/picnic.webp", "alt": "Ansuma and Hemolota at a picnic", "focus": 85 },
+    { "src": "/photos/cake.webp", "alt": "Ansuma and Hemolota cutting a cake together", "focus": 60 }
   ],
   "timeline": [
     { "time": "11:30", "title": "Guests arrive", "text": "Welcome with a cup of tea", "art": "step-arrive" },
@@ -49,7 +49,7 @@
     { "time": "22:00", "title": "Dinner", "text": "Under the lamps at home", "art": "step-dinner" }
   ],
   "travel": [
-    { "title": "Getting there", "text": "Kokrajhar railway station is 4 km away. Rupsi airport is the closest airport, about 40 minutes by car." }
+    { "title": "Getting there", "text": "Kokrajhar railway station is 2.9 km away. The nearest major airport is Guwahati (GAU), about 225 km away: 4 to 5 hours by road, or about 3 hours by train from Kamakhya station." }
   ],
   "contacts": [
     { "name": "", "role": "Groom's family", "phone": "" },

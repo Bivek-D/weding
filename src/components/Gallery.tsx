@@ -99,7 +99,7 @@ export default function Gallery() {
                   style={{ zIndex: N - k, transform: LIE[Math.min(k, 3)], opacity: k > 3 ? 0 : 1 }}
                   {...(front ? { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: (e: React.PointerEvent) => up(e, true) } : {})}>
                   {p.src
-                    ? <img src={p.src} alt={p.alt || `${couple.groom.name} and ${couple.bride.name}`} draggable={false} loading="lazy" />
+                    ? <img src={p.src} alt={p.alt || `${couple.groom.name} and ${couple.bride.name}`} draggable={false} loading="lazy" style={{ objectPosition: `50% ${p.focus}%` }} />
                     : <div className={s.empty}><span className="caps">Photo {i + 1}</span></div>}
                 </figure>
               );

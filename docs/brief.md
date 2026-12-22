@@ -36,6 +36,7 @@ Same card as the reference (depth, typography roles, components), retold through
 - Whether to reuse any of the user's mockups (doors, badge, curtains, altar, couple).
 
 ## Log
+- 2026-12-22 (18) the couple's five pre-wedding photos in the gallery (`public/photos`, 1100 px WebP, `focus` in couple.json sets the crop); the song `song.mp3`; Travel names Guwahati airport (225 km, the family's figure) in place of Rupsi; Tap to open is almost clear glass.
 - 2026-12-22 (17) the aronai bands weave themselves when first scrolled to (`Band`, `.band-cloth` mask, `--w`); hearts on guests' notes (`Notes.tsx`, PATCH `api/rsvp`, column Hearts in the sheet; hidden while the sheet runs the older script). Contacts show blanks in the preview only.
 - 2026-12-22 (16) reception is music only (no kham, siphung or Bagurumba) and guests are not given aronai: wording changed throughout; the reception shows a gramophone (`render_music.py`: gramophone, step-music) and the arrival a plain cup of tea. Calendar: Google Calendar link, or `/api/calendar` with reminders on Apple devices; Save the date is one all-day entry. Call and WhatsApp contacts under Travel, from `contacts` in couple.json (empty until the family gives numbers).
 - 2026-12-22 (15) a looping song: any mp3 dropped in `public/music` plays from the opening tap, with an on/off button (`Song.tsx`, found by `app/page.tsx`; no file, no button). In the working copy `site/public/music` is a junction to `weding/public/music`, so there is one folder.
