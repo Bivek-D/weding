@@ -1,0 +1,31 @@
+/* the photo section: a pile of prints, and the butterflies that settle on the top one */
+.wrap { overflow: hidden; }
+.heading { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.deckWrap { width: 100%; }
+.deck { position: relative; width: min(74%, 270px); aspect-ratio: 4 / 5; margin: 26px auto 22px; }
+.print {
+  position: absolute; inset: 0; padding: 10px; background: linear-gradient(160deg, #fffdf8, #f6eede);
+  box-shadow: 0 1px 2px rgb(80 50 20 / .22), 0 14px 26px rgb(80 50 20 / .16);
+  transition: transform .42s cubic-bezier(.3, .7, .3, 1), opacity .3s; will-change: transform;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.print:active { cursor: grabbing; }
+.print img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+/* a frame still waiting for its photo */
+.empty {
+  width: 100%; height: 100%; display: grid; place-items: center; color: var(--ink-soft);
+  background: url(/art/band-emerald.webp) 0 0 / auto 22px repeat-x, url(/art/band-emerald.webp) 0 100% / auto 22px repeat-x,
+              url(/art/linen.webp) 0 0 / 200px, var(--paper-lo);
+}
+.fly { position: absolute; z-index: 20; width: 56px; margin: -24px 0 0 -24px; pointer-events: none; }
+.fly > div { transform-origin: 50% 50%; }
+.nav { display: flex; align-items: center; gap: 18px; }
+.arrow {
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--hair); font-size: 24px; line-height: 1;
+  color: var(--maroon); display: grid; place-items: center; padding-bottom: 4px;
+}
+.arrow:focus-visible, .close:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.large { border: 0; background: none; padding: 0; margin: auto; max-width: 100vw; max-height: 100dvh; overflow: visible; }
+.large::backdrop { background: rgb(28 18 12 / .88); }
+.large img { max-width: min(94vw, 900px); max-height: 82dvh; width: auto; height: auto; margin: 0 auto; box-shadow: 0 20px 60px rgb(0 0 0 / .5); }
+.close { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 18px; color: #f8f2e6; }

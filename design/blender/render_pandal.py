@@ -51,6 +51,9 @@ def sijou(mat_stem, mat_leaf, y0=2):
     leaf_src = S.link(S.bpy.data.objects.new("sijou-leaf", leaf))
     leaf_src.data.materials.append(mat_leaf)
     leaf_src.hide_render = True
+    # pairs of short thorns along every rib
+    thorn = S.lathe("thorn", [(0, 0), (.0011, 0), (.0007, .004), (0, .0085)], S.mat_plain("thorn", "#5A4426", rough=.6), seg=8)
+    thorn.hide_render = True
     rib = lambda th: 1 + .16 * math.cos(5 * th)      # noqa: E731
 
     def stem(pts_cm, r0, r1, name):
@@ -59,6 +62,17 @@ def sijou(mat_stem, mat_leaf, y0=2):
         n = len(bl)
         radii = [(r0 + (r1 - r0) * i / (n - 1)) * .01 for i in range(n)]
         S.tube(name, bl, radii, mat_stem, sides=30, profile=rib)
+        for i in range(3, n - 1, 2):
+            t_ = (bl[i + 1] - bl[i - 1]).normalized()
+            ax = t_.cross(Vector((0, 1, 0))); ax = ax.normalized() if ax.length > .1 else Vector((1, 0, 0))
+            ay = t_.cross(ax)
+            for r_ in range(5):
+                th = r_ / 5 * 2 * math.pi
+                # the rib nearest this direction: found by trying, since the tube's frame turns with the stem
+                o_ = ax * math.cos(th) + ay * math.sin(th)
+                for sp in (-1, 1):
+                    d_ = (o_ + t_ * .35 * sp + ax.cross(o_) * .12 * sp).normalized()
+                    S.instance(thorn, bl[i] + o_ * radii[i] * 1.02, rot=Vector((0, 0, 1)).rotation_difference(d_).to_euler(), scale=rng.uniform(.75, 1.15))
         tip = bl[-1]
         k = 7 + int(rng.integers(0, 3))
         for j in range(k):
@@ -159,10 +173,10 @@ def altar():
     m_band = S.mat_bamboo("#B98A4E")
     m_brass = S.mat_brass()
     m_cloth = S.mat_cloth("dokhona")
-    m_matcloth = S.mat_cloth("mat", ground="#E8781A", border="#1D6B3A")
+    m_matcloth = S.mat_cloth("mat", ground="#D9680F", border="#124F2B", buti="#7E1A1C")
     m_stem = S.mat_succulent()
-    m_leaf = S.mat_plain("sijou-leaf", "#4F8A2A", rough=.45, subsurface=.15)
-    m_soil = S.mat_plain("soil", "#4A3322", rough=1)
+    m_leaf = S.mat_leaf("sijou-leaf", seed=4, light="#6BA032", dark="#23581A", pairs=7)
+    m_soil = S.mat_earth()
     m_mari = S.mat_marigold()
     mari = S.marigold_mesh()
 
@@ -187,7 +201,7 @@ def altar():
         ob, f = S.cloth_strip(f"swag{a}", P(a, 92.6, -12.4), P(b, 92.6, -12.4), length=.62, width=.13, mat=m_ar,
                               nx=120, ny=22, gather=.22, frames=90, uv_repeat=.4 / .62, bend=.4)
         cloths.append((ob, f))
-    fringe_m = S.mat_plain("aronai-fringe", "#A3121B", rough=.7, sheen=.5)
+    fringe_m = S.mat_plain("aronai-fringe", "#0A6A36", rough=.7, sheen=.5)
     for k, x in enumerate((-44, 44)):
         # the texture covers the hanging half of a 72 cm cloth: plain body at the bar, the end panel below
         m_end = S.mat_aronai(f"aronai-end{k}", 720, 110, ppm=5, seed=20 + k, u0=.5, u1=1.0)
@@ -234,7 +248,7 @@ def altar():
 
     # the aronai round the fence is knotted at the front; its two ends hang down and wave (rendered
     # separately below as a loop). Here they are only shadow casters, posed at the loop's first frame.
-    knot_m = S.mat_plain("aronai-knot", "#8C1018", rough=.75, sheen=.25)
+    knot_m = S.mat_plain("aronai-knot", "#0A5C30", rough=.75, sheen=.25)
     # the knot: a flattened, twisted wrap of the cloth (a few overlapping turns), not a ball
     for i, (dx, dz, rot, sc) in enumerate(((-.6, 0, .5, 1.0), (.7, .2, -.4, .95), (0, .5, 0, .8))):
         kn = S.lathe(f"fence-knot{i}", [(0, -.016), (.012, -.013), (.016, -.003), (.015, .008), (.009, .014), (0, .015)], knot_m, seg=24)
@@ -249,8 +263,8 @@ def altar():
     for o in shadow_only:
         o.visible_camera = False
 
-    S.key_light(target=P(0, 40, 0), dist=3.0, size=2.0, energy=380, az=-122, el=38)
-    S.camera(P(0, 92, 296), P(0, 42, 0), 30, (600, 860))
+    S.key_light(target=P(0, 40, 0), dist=3.0, size=2.0, energy=345, az=-122, el=36)
+    S.camera(P(0, 92, 296), P(0, 42, 0), 30, (900, 1290))
     S.render("altar")
 
     # the waving ends: the same camera and light, everything else still there (lighting and shadows on
@@ -261,7 +275,11 @@ def altar():
         if o.type == "MESH":
             o.visible_camera = False
             o.is_shadow_catcher = False
-    S.bpy.context.scene.cycles.samples = 128
+    sc = S.bpy.context.scene
+    sc.cycles.samples = 128
+    # only the part of the frame the ends ever reach
+    sc.render.use_border, sc.render.use_crop_to_border = True, False
+    sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = .36, .64, .16, .37
     for fr in range(TAIL_FRAMES):
         obs = fence_tails(fr / TAIL_FRAMES, tail_mats, knot_m, R)
         S.render(f"altar-tail-{fr:02d}")
@@ -337,7 +355,7 @@ def lamp():
     S.shadow_catcher()
     saki_lamp(0, 0, 1, *mats)
     S.key_light(target=P(0, 10, 0), dist=1.2, size=.8, energy=60, az=-122, el=40)
-    S.camera(P(0, 30, 80), P(0, 12, 0), 30, (88, 120))
+    S.camera(P(0, 30, 80), P(0, 12, 0), 30, (132, 180))
     S.render("lamp")
 
 
@@ -365,7 +383,7 @@ def lamps3():
     items = [((-50 + i * 20 + rng.uniform(-3, 3), 3.2, 22 + rng.uniform(-3, 3)), 4) for i in range(6)]
     marigold_set(S.marigold_mesh(seed=3), S.mat_marigold(), items)
     S.key_light(target=P(0, 8, 0), dist=2.4, size=1.6, energy=260, az=-122, el=42)
-    S.camera(P(0, 60, 150), P(0, 10, 2), 30, (400, 220))
+    S.camera(P(0, 60, 150), P(0, 10, 2), 30, (800, 440))
     S.render("lamps3")
 
 
@@ -398,7 +416,7 @@ def banana():
         S.tube(f"petiole{k}", [P(0, 140, 0), (P(0, 140, 0) + p0) / 2 + (p1 - p0) * .05, p0 + (p1 - p0) * .08],
                [.012, .01, .008], m_stem, sides=10)
     S.key_light(target=P(0, 150, 0), dist=6.5, size=4, energy=1800, az=-122, el=45)
-    S.camera(P(0, 165, 520), P(0, 158, 0), 34, (500, 660))
+    S.camera(P(0, 165, 520), P(0, 158, 0), 34, (750, 990))
     S.render("banana-l")
 
 
@@ -406,23 +424,102 @@ def bush():
     """A marigold bush for the front corners: a mound of leaves with full orange and yellow flowers."""
     S.reset(samples=256)
     S.shadow_catcher()
-    m_leaf = S.mat_plain("bush-leaf", "#3E7A2A", rough=.5, subsurface=.12)
-    for i in range(130):
+    m_leafs = [S.mat_leaf(f"bush-leaf{k}", seed=20 + k, light=a, dark=c) for k, (a, c) in enumerate((("#5C9630", "#1C4A16"), ("#74A63A", "#2A5C1C"), ("#4A8228", "#163C12")))]
+    for i in range(190):
         x, z = rng.uniform(-75, 75), rng.uniform(-20, 20)
         a, Lg = rng.uniform(0, 6.28), rng.uniform(14, 24)
         p0 = P(x, 1, z)
         p2 = P(x + math.cos(a) * Lg, 8 + rng.uniform(0, 26), z + math.sin(a) * Lg * .5)
         p1 = (p0 + p2) / 2 + Vector((0, 0, .06))
         face = Vector((rng.uniform(-.5, .5), -1, rng.uniform(-.3, .6)))
-        S.leaf_along(f"bl{i}", p0, p1, p2, rng.uniform(3.5, 6) * .01, m_leaf, n=24, m=7, cup=.25, tip_round=False, face=face)
+        S.leaf_along(f"bl{i}", p0, p1, p2, rng.uniform(3.5, 6) * .01, m_leafs[i % 3], n=24, m=7, cup=.25, tip_round=False, face=face)
     items = [((rng.uniform(-68, 68), 22 + rng.uniform(0, 28), rng.uniform(-14, 18)), rng.uniform(9, 14)) for _ in range(15)]
     marigold_set(S.marigold_mesh(seed=7), S.mat_marigold(), items)
     S.key_light(target=P(0, 25, 0), dist=3, size=2, energy=420, az=-122, el=45)
-    S.camera(P(0, 52, 175), P(0, 26, 0), 34, (340, 260))
+    S.camera(P(0, 52, 175), P(0, 26, 0), 34, (680, 520))
     S.render("bush-l")
 
 
-PARTS = {"altar": altar, "lamp": lamp, "lamps3": lamps3, "banana": banana, "bush": bush}
+def palm():
+    """An areca palm for the far wall: a slim ringed trunk, a green crownshaft, and arching feathered fronds."""
+    S.reset(samples=192)
+    m_trunk = S.mat_bamboo("#B9A988")
+    pts = [P(1.5 * math.sin(y / 70), y, 0) for y in np.linspace(0, 300, 60)]
+    S.tube("trunk", pts, [.052 - .012 * (y / 300) for y in np.linspace(0, 300, 60)], m_trunk, sides=24)
+    shaft = S.mat_leaf("shaft", seed=60, light="#7FA84A", dark="#3E6E28", pairs=3)
+    S.leaf_along("shaft", P(-1, 292, 4), P(0, 315, 5), P(1, 338, 4), .11, shaft, n=30, m=9, cup=.8, tip_round=False)
+    leaf = S.leaf_mesh(L=1, W=.085, cup=.1, shape="lance", tip_bend=.25)
+    srcs = []
+    for k in range(3):
+        o = S.link(S.bpy.data.objects.new(f"pl{k}", leaf.copy()))
+        o.data.materials.append(S.mat_leaf(f"palm-leaf{k}", seed=61 + k, light=("#6E9C3C", "#84AC48", "#587F30")[k], dark="#23501C", pairs=2))
+        o.hide_render = True; srcs.append(o)
+    stalk = S.mat_plain("stalk", "#8FA052", rough=.5)
+    for f_, (az, up, L) in enumerate(((180, 34, 118), (0, 30, 118), (205, 62, 108), (-22, 60, 110), (160, 8, 104), (18, 4, 104), (100, 80, 92), (245, 82, 90), (182, -18, 86), (-4, -20, 86))):
+        a = math.radians(az)
+        dx, dz = math.cos(a), math.sin(a) * .5
+        q = []
+        for s_ in np.linspace(0, 1, 34):
+            r_ = L * s_
+            q.append(P(dx * r_ * math.cos(math.radians(up) * (1 - s_ * .4)), 336 + r_ * math.sin(math.radians(up)) - L * .62 * s_ ** 2.1, dz * r_ + 3))
+        S.tube(f"rachis{f_}", q, [.012 * (1 - .8 * i / 33) for i in range(34)], stalk, sides=8)
+        for i in range(3, 33):
+            t_ = (q[min(33, i + 1)] - q[i - 1]).normalized()
+            side = t_.cross(Vector((0, 1, 0))).normalized()
+            size = .36 * math.sin(math.pi * (i / 33) ** .8 * .93 + .15)
+            for sg in (-1, 1):
+                d_ = (side * sg + t_ * .75 + Vector((0, rng.uniform(-.25, .25), -.28 - .2 * rng.random()))).normalized()
+                S.instance(srcs[int(rng.integers(0, 3))], q[i], rot=Vector((1, 0, 0)).rotation_difference(d_).to_euler(), scale=max(.06, size * rng.uniform(.88, 1.1)))
+    S.key_light(target=P(0, 260, 0), dist=6.5, size=4, energy=1500, az=-122, el=45)
+    S.camera(P(0, 210, 1200), P(0, 210, 0), 22.5, (390, 700))
+    S.render("palm")
+
+
+def bathou():
+    """The Bathou by itself, for the Bathou Haba card: the sijou in its fence of five bands, an aronai tied
+    round it, marigolds, and a lit lamp on either side."""
+    import render_aronai as RA
+    S.reset(samples=256)
+    S.shadow_catcher()
+    R = 24
+    S.lathe("soil", [(0, .003), (.23, .003), (.235, .025), (.22, .03), (0, .032)], S.mat_earth())
+    fence(S.mat_bamboo(), S.mat_bamboo("#B98A4E"))
+    sijou(S.mat_succulent(), S.mat_leaf("sijou-leaf", seed=4, light="#6BA032", dark="#23581A", pairs=7))
+    # the aronai lies on the fence as a soft band, a little lower at the front, gathered into its knot
+    n, m = 150, 26
+    verts, faces, uvs = [], [], []
+    for i in range(n):
+        a = -1.5 + 3 * i / (n - 1)
+        rr = R * 1.075
+        p = P(rr * math.sin(a), 21.5 - 3.2 * math.cos(a) ** 2, rr * math.cos(a))
+        out = Vector((math.sin(a), -math.cos(a), 0))
+        g = 1 - .45 * math.exp(-(a / .13) ** 2)
+        for j in range(m):
+            v = j / (m - 1)
+            d = .0035 * math.sin(v * 9 + 1.2 * math.sin(a * 5)) + .008 * (1 - g)
+            verts.append(p + Vector((0, 0, (v - .5) * .105 * g)) + out * d)
+            uvs.append((i / (n - 1), v))
+    for i in range(n - 1):
+        for j in range(m - 1):
+            q = i * m + j
+            faces.append((q, q + m, q + m + 1, q + 1))
+    ob = S.mesh_obj("tie", verts, faces, uvs=uvs, mat=S.mat_aronai("tie", 740, 105, ppm=5, seed=61))
+    ob.modifiers.new("thick", "SOLIDIFY").thickness = .0016
+    kp = [Vector(P(.3 * math.sin(u * 6), 22.4 - 7.6 * u, R * 1.1 + 2.4 * math.sin(math.pi * u) ** .7)) for u in map(float, np.linspace(.001, .999, 40))]
+    k, _ = RA.scarf("knot", kp, .052, base_normal=(0, -1, 0))
+    k.data.materials.append(S.mat_aronai("tie-knot", 300, 60, ppm=8, seed=62, u0=.4, u1=.6))
+    fence_tails(.12, [S.mat_aronai(f"bt{i}", 400, 45, ppm=10, seed=63 + i, u0=.6, u1=1.0) for i in range(2)],
+                S.mat_plain("cord", "#0A5C30", rough=.75), R)
+    items = [((R * 1.03 * math.sin(a), 35 + rng.uniform(-.6, .8), R * 1.03 * math.cos(a)), 2.9) for a in np.linspace(-1.25, 1.25, 9)]
+    marigold_set(S.marigold_mesh(), S.mat_marigold(), items)
+    for x in (-37, 37):
+        saki_lamp(x, 9, .85, *lamp_mats())
+    S.key_light(target=P(0, 34, 0), dist=2.6, size=1.8, energy=185, az=-122, el=38)
+    S.camera(P(0, 78, 228), P(0, 33, 0), 25, (560, 560))
+    S.render("bathou")
+
+
+PARTS = {"palm": palm, "bathou": bathou, "altar": altar, "lamp": lamp, "lamps3": lamps3, "banana": banana, "bush": bush}
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

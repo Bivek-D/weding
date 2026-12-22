@@ -114,7 +114,7 @@ def gold_thread():
 
 def fold_aronai():
     S.reset(256); S.shadow_catcher()
-    fold_stack(130, 42, 6, 4, S.mat_woven("band-scarlet"), uv="wrap", tex_w=130 * 2.9)
+    fold_stack(130, 42, 6, 4, S.mat_woven("band-aronai", "#D8E8A0"), uv="wrap", tex_w=130 * 2.9)
     shot("fold-aronai", (0, 10, 6), (0, 85, 175), (440, 240))
 
 
@@ -137,7 +137,7 @@ def knot():
     """Two aronai, emerald and scarlet, lying interlocked: each passes over the other once, under once.
     Two families, one knot. Fringed tails run out to either side."""
     S.reset(320); S.shadow_catcher()
-    em, sc = S.mat_woven("band-emerald", "#C0FFE0"), S.mat_woven("band-scarlet")
+    em, sc = S.mat_woven("band-emerald", "#C0FFE0"), S.mat_woven("band-aronai", "#D8E8A0")
     W = 15
 
     def lift(x, zf, over_when_front):
@@ -305,7 +305,7 @@ def plate():
     """A brass plate with a folded aronai and a ring of marigolds: the honour given to every guest."""
     S.reset(256); S.shadow_catcher()
     tray = S.lathe("tray", [(r * .01, y * .01) for r, y in ((0, 0), (30, 0), (36, 1.5), (44, 3.2), (45, 4.2), (43.5, 4.2), (35, 2.6), (0, 2))], S.mat_brass(), seg=96)
-    fold_stack(56, 30, 4.5, 3, S.mat_woven("band-scarlet"), origin=(-4, 2.2, -4), yaw=-.25, uv="wrap", tex_w=56 * 2.9, name="pf")
+    fold_stack(56, 30, 4.5, 3, S.mat_woven("band-aronai", "#D8E8A0"), origin=(-4, 2.2, -4), yaw=-.25, uv="wrap", tex_w=56 * 2.9, name="pf")
     items = []
     for i in range(9):
         a = -.6 + i * .32

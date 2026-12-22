@@ -40,13 +40,6 @@
 @keyframes hangSway { from { rotate: -1.4deg; } to { rotate: 1.4deg; } }
 @media (prefers-reduced-motion: reduce) { .hang { animation: none; } }
 
-/* the aronai bow tying the closed curtains: three layers on one frame (tails behind, loops and knot in
-   front); the tails turn about the knot, 27% down the frame */
-.cbow { position: absolute; z-index: 3; left: 50%; top: 46%; width: 150px; height: 132px; margin-left: -75px; pointer-events: none;
-  transform-origin: 50% 27%; filter: drop-shadow(4px 8px 6px rgb(60 20 5 / .35)); }
-.cbow > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; transform-origin: 50% 27%; }
-.cbowBody, .cbowTailL, .cbowTailR { will-change: transform; }
-
 /* ---------------------------------------------------------------- names */
 .names {
   position: absolute; z-index: 2; left: 50%; top: max(100px, 13svh); transform: translateX(-50%);
@@ -60,11 +53,14 @@
 .blessing { font-size: 9.5px; color: var(--emerald-d); letter-spacing: .32em; line-height: 1.7; }
 .rule { width: 120px; margin: 8px 0 4px; }
 .name {
-  font-size: clamp(40px, 6.6svh, 54px); font-weight: 400; text-transform: uppercase; letter-spacing: .06em;
+  /* as tall as the phone allows, but the longer name (--n letters) must fit between the curtains */
+  font-size: min(clamp(40px, 6.6svh, 54px), calc(var(--col) * .56 / (var(--n) * .735)));
+  font-weight: 400; text-transform: uppercase; white-space: nowrap; letter-spacing: .06em;
   color: var(--maroon); margin-top: 2px;
   text-shadow: 0 1px 0 rgb(255 255 255 / .7);
 }
-.parents { font-size: 14px; color: var(--ink-soft); font-weight: 450; letter-spacing: .02em; }
+.parents > span { display: block; }
+.parents { line-height: 1.36; font-size: 14px; color: var(--ink-soft); font-weight: 450; letter-spacing: .02em; }
 .amp { font-size: clamp(24px, 4svh, 32px); font-weight: 400; color: var(--gold); margin: 0 0 -2px; }
 .date { margin-top: 12px; font-size: 10.5px; letter-spacing: .32em; color: var(--ink); }
 
@@ -82,7 +78,7 @@
    this box); stepping the strip plays the loop. The last position is 32/31 of the way so each of the
    32 steps lands exactly on a frame. */
 .fenceTail {
-  position: absolute; left: 40.667%; top: 73.108%; width: 19%; height: 18.841%; pointer-events: none;
+  position: absolute; left: 40.778%; top: 73.478%; width: 18.667%; height: 18.913%; pointer-events: none;
   background: url(/art/altar-tail.webp) 0 0 / 3200% 100% no-repeat;
   animation: aronaiWave 2.8s steps(32) infinite;
 }
@@ -95,6 +91,16 @@
   position: absolute; left: 50%; top: 38%; width: 92px; height: 92px; transform: translate(-50%, -50%);
   background: radial-gradient(circle, rgb(255 214 120 / .75), rgb(255 170 60 / .25) 40%, transparent 70%);
   mix-blend-mode: screen; opacity: 0; pointer-events: none;
+}
+
+/* short phones: the names close up and the shrine is a little smaller, so the date always clears it */
+@media (max-height: 730px) {
+  .names { top: 92px; gap: 1px; }
+  .rule { margin: 4px 0 1px; }
+  .parents { font-size: 13px; line-height: 1.24; }
+  .amp { font-size: 22px; }
+  .date { margin-top: 6px; }
+  .altar { width: min(80%, 34svh); }
 }
 
 /* ---------------------------------------------------------------- curtains, valance, butterflies */
@@ -117,8 +123,10 @@
 .wingL { right: 50%; transform-origin: 100% 50%; animation: flapL .22s ease-in-out infinite alternate; }
 .fly:nth-child(2) .wingL, .fly:nth-child(2) .wingR { animation-duration: .27s; }
 .fly:nth-child(3) .wingL, .fly:nth-child(3) .wingR { animation-duration: .19s; }
+.torso { position: absolute; left: 50%; top: 4%; height: 88%; width: auto; transform: translateX(-50%); }
+/* the left wing is the right one mirrored in its own half, then turned about the body */
 @keyframes flapR { from { transform: rotateY(0); } to { transform: rotateY(-62deg); } }
-@keyframes flapL { from { transform: scaleX(-1) rotateY(0); } to { transform: scaleX(-1) rotateY(-62deg); } }
+@keyframes flapL { from { transform: rotateY(0) translateX(-100%) scaleX(-1); } to { transform: rotateY(62deg) translateX(-100%) scaleX(-1); } }
 
 .scroll {
   position: absolute; z-index: 6; left: 0; right: 0; bottom: 10px; text-align: center;
@@ -148,9 +156,9 @@
 .coverFly .wingL, .coverFly .wingR { animation-duration: .2s; }
 /* a resting butterfly slowly opens and closes its wings */
 .resting .wingL, .resting .wingR { animation-duration: 1.3s !important; animation-timing-function: cubic-bezier(.45, 0, .55, 1) !important; }
-.cf0 { left: 22%; top: 24%; }
-.cf1 { left: 74%; top: 16%; }
-.cf2 { left: 72%; top: 70%; }
+.cf0 { left: 24%; top: 11%; }   /* the upper two stay clear of the medallion */
+.cf1 { left: 74%; top: 9%; }
+.cf2 { left: 70%; top: 80%; }
 .cf1 .wingL, .cf1 .wingR { animation-duration: .23s; animation-delay: -.1s; }
 .cf2 .wingL, .cf2 .wingR { animation-duration: .18s; animation-delay: -.05s; }
 .doorsBack { position: absolute; inset: 0; background: radial-gradient(60% 50% at 50% 50%, rgb(0 0 0 / .15), rgb(0 0 0 / .45)); }
@@ -167,51 +175,24 @@
   background: url(/art/door-base.webp) 100% 50% / 100% 100% no-repeat;
   box-shadow: inset -2px 0 3px rgb(0 0 0 / .25);
 }
-/* sewn-on aronai strips, raised a few px off the cloth */
-.column, .hem { position: absolute; transform: translateZ(6px); box-shadow: 3px 5px 7px rgb(5 25 15 / .45), inset 0 0 0 1px rgb(255 220 160 / .18); }
-.column { top: 0; bottom: 0; width: 31%; background: url(/art/door-column.webp) 0 0 / 100% 100% no-repeat; }
-.leafL .column { right: 0; }
-.leafR .column { left: 0; transform: translateZ(6px) scaleX(-1); box-shadow: -3px 5px 7px rgb(5 25 15 / .45); }
-.hem { left: 0; right: 0; top: 86%; height: 7.2%; background: url(/art/door-hem.webp) 0 0 / 100% 100% no-repeat; }
-/* the plaque's shadow on the cloth, clipped to this leaf */
-.shadowClip { position: absolute; top: 0; bottom: 0; width: 140px; overflow: hidden; transform: translateZ(7px); pointer-events: none; }
-.clipL { right: 0; width: 104px; } /* light comes from the top left: no shadow on that side of the badge */
-.clipR { left: 0; }
-/* the bow: tied just under the badge, raised off the cloth, casting its own shadow */
-.bow {
-  position: absolute; left: 50%; top: min(calc(50% + 142px), calc(100% - 200px)); width: 0; height: 0;   /* the knot just clear of the badge, the fringe on screen */
-  transform: translateZ(20px);   /* no shadow filter here: the bow's shadow is in its renders */
+/* the aronai tied round the doors, drawn live: in front of the cloth, behind the name plate */
+.doorTie { position: absolute; inset: 0; width: 100%; height: 100%; transform: translateZ(20px); pointer-events: none; }
+/* the medallion, standing above the cloth (its disc is 240/260 of the picture) */
+.plate {
+  --d: min(278px, calc(var(--col) * .72));
+  position: absolute; left: 50%; top: calc(50% - 26px); width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  transform: translateZ(34px); will-change: transform; filter: drop-shadow(9px 15px 10px rgb(35 12 4 / .5));
 }
-/* each half of the ribbon is a chain of ten 26px pieces hanging from its outer end (round the door edge);
-   a piece is 1px longer than its step so the joints never open */
-/* the band is the aronai's woven body (cover-band.webp: 520 x 32 css px, both halves end to end) */
-.ribbon { position: absolute; top: -16px; width: 260px; height: 32px; filter: drop-shadow(5px 8px 5px rgb(5 25 15 / .4)); }
-.ribbonL { right: 0; }
-.ribbonR { left: 0; }
-.rseg { position: absolute; top: 0; width: 27px; height: 32px; background: url(/art/cover-band.webp) 0 0 / 520px 32px no-repeat; }
-.ribbonL .rseg { left: 0; transform-origin: 0 50%; background-position-x: calc(var(--k) * -26px); }
-.ribbonL .rseg .rseg { left: 26px; }
-.ribbonR .rseg { right: 0; transform-origin: 100% 50%; background-position-x: calc(var(--k) * 26px - 493px); }
-.ribbonR .rseg .rseg { right: 26px; left: auto; }
-/* the bow at rest: the untie film's first pose, sharp (cover-bow.webp, 2x), its shadow on the doors
-   included; its knot sits on the band's centre (160, 80 in its 320 x 620 frame) */
-.bowStill { position: absolute; left: -160px; top: -80px; width: 320px; height: 620px; max-width: none; }
-/* the untie film: 48 frames of 320 x 620 (knot at 160, 80, same as the still) from cover-untie.webp,
-   blended frame to frame on this canvas by Opening.tsx */
-.untieFilm { position: absolute; left: -160px; top: -80px; width: 320px; height: 620px; visibility: hidden; }
-.bow img { max-width: none; }
-.plaqueShadow {
-  position: absolute; top: calc(50% - 115px - 30px + 22px); width: 260px; height: 290px;
-  background: url(/art/plaque-shadow.webp) 0 0 / 100% 100% no-repeat;
-}
-.clipL .plaqueShadow { right: calc(-130px - 16px); }
-.clipR .plaqueShadow { left: calc(-130px + 16px); }
-/* the plaque stands well above the cloth */
-.lift { position: absolute; top: calc(50% - 115px); width: 100px; height: 230px; transform: translateZ(34px); transform-style: preserve-3d; }
-.liftL { right: 0; }
-.liftR { left: 0; }
-.lift .plaqueHalf { top: 0; }
-@keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.plate > img { width: 100%; height: 100%; }
+/* the toran: each door carries its half, meeting (and a little past) the seam; it opens with the doors */
+.toran { position: absolute; top: -2px; width: 105.13%; aspect-ratio: 205 / 84; transform: translateZ(14px); pointer-events: none; }
+.toranL { right: -2.56%; }
+.toranR { left: -2.56%; }
+.toran > img { position: absolute; left: 0; top: 0; width: 100%; height: auto; max-width: none; filter: brightness(1.32) saturate(1.12) drop-shadow(4px 7px 5px rgb(50 22 4 / .5)); }
+.toran > .strandFall { z-index: -1; width: 14.634%; transform-origin: 50% 0; will-change: transform; animation: strandSway 4.6s ease-in-out infinite alternate; }
+/* tall phones have more door above the medallion: a deeper toran */
+@media (min-height: 800px) { .toran { transform: translateZ(14px) scaleY(1.22); transform-origin: 50% 0; } .toran > .strandFall { scale: 1.12 1.12; } }
+@keyframes strandSway { from { transform: rotate(-2.6deg); } to { transform: rotate(2.6deg); } }
 .mirror { transform: scaleX(-1); }
 .leafShade { position: absolute; inset: 0; transform: translateZ(6.5px); background: linear-gradient(90deg, rgb(0 0 0 / .1), rgb(0 0 0 / .55)); opacity: 0; pointer-events: none; }
 .leafR .leafShade { transform: scaleX(-1); }
@@ -226,47 +207,19 @@
 .leafR::after { right: 100%; transform-origin: 100% 50%; transform: rotateY(-90deg); }
 
 .seam {
-  position: absolute; top: 0; bottom: 0; left: 50%; width: 4px; margin-left: -2px; transform: translateZ(8px);
+  position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; transform: translateZ(8px); opacity: .5;   /* quiet: the stars run across it */
   background: repeating-linear-gradient(180deg, var(--gold) 0 7px, transparent 7px 11px);
   filter: drop-shadow(1px 1px 1px rgb(0 0 0 / .5));
   clip-path: inset(0 0 0 0);
-  -webkit-mask: linear-gradient(#000 calc(50% - 118px), transparent 0 calc(50% + 118px), #000 0);
-  mask: linear-gradient(#000 calc(50% - 118px), transparent 0 calc(50% + 118px), #000 0);
 }
-
-/* plaque: one half rides each door */
-.plaqueHalf { position: absolute; top: calc(50% - 115px); width: 100px; height: 230px; overflow: hidden; }
-.halfL { right: 0; transform-origin: 100% 50%; }
-.halfR { left: 0; transform-origin: 0 50%; }
-.halfR .plaque { left: -100px; }
-.plaque { position: absolute; left: 0; top: 0; width: 200px; height: 230px; }
-.plaque > img { width: 100%; height: 100%; }
-.plaqueText { position: absolute; inset: 0; }
-.pName, .pDate { position: absolute; width: 66px; }
-.pL { right: calc(50% + 9px); text-align: right; }
-.pR { left: calc(50% + 9px); text-align: left; }
-.pName {
-  top: 43%; font-size: 21px; font-weight: 600; line-height: 1; color: var(--scarlet-d);
-  /* letterpress into the ivory face */
-  text-shadow: 0 1px 0 rgb(255 255 255 / .9), 0 -1px 0 rgb(90 30 20 / .18);
-}
-.pDate { top: 58%; font-size: 9px; letter-spacing: .18em; color: var(--ink); text-shadow: 0 1px 0 #fff; }
-/* each half shows a cut edge with thickness as it parts: the slab runs back from the face to the cloth */
-.edge {
-  position: absolute; top: 8%; bottom: 8%; width: 34px;
-  background: linear-gradient(180deg, #a77d43, #c9a063 6%, #efe4cc 9%, #e3d6ba 50%, #efe4cc 91%, #c9a063 94%, #a77d43);
-  box-shadow: inset 0 0 6px rgb(60 35 10 / .35);
-}
-.edgeL { right: 0; transform-origin: 100% 50%; transform: rotateY(-90deg); filter: brightness(.82); }
-.edgeR { left: 0; transform-origin: 0 50%; transform: rotateY(90deg); filter: brightness(.95); }
 
 .tap { position: absolute; z-index: 6; inset: 0; display: block; -webkit-tap-highlight-color: transparent; }
 .tap:focus-visible { outline: 3px solid var(--yellow); outline-offset: -6px; }
 .hint {
   position: absolute; left: 50%; bottom: max(14px, 2.2%); transform: translateX(-50%); white-space: nowrap;
   font-size: 10px; padding: 10px 22px; border-radius: 999px;
-  color: var(--ink); background: rgb(252 248 240 / .88); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 16px rgb(0 0 0 / .22);
+  color: var(--ink); background: rgb(252 248 240 / .95); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 16px rgb(0 0 0 / .22);
   animation: pulse 2.4s ease-in-out infinite;
 }
 .tap[aria-busy="true"] .hint { animation: none; opacity: .75; }
-@keyframes pulse { 50% { opacity: .45; } }
+@keyframes pulse { 50% { opacity: .78; } }

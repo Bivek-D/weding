@@ -1,8 +1,13 @@
 {
-  "_note": "Per-couple content. Everything here is placeholder copy until the couple sends their real names, dates and venues.",
-  "monogram": "R & A",
-  "groom": { "name": "Ansuma", "full": "Ansuma Basumatary", "parents": "Son of Mr and Mrs Bhanumati Basumatary" },
-  "bride": { "name": "Hemolota", "full": "Hemolota Daimary", "parents": "Daughter of Mr and Mrs Daimary" },
+  "_note": "Per-couple content. Photos: put the files in public/photos and list them under 'photos' as { \"src\": \"/photos/name.jpg\", \"alt\": \"...\" }; an entry without a src shows an empty frame. An event's end time is optional. An event's pin is its latitude,longitude on Google Maps.",
+  "groom": {
+    "name": "Ansuma", "full": "Ansuma Basumatary",
+    "parents": { "of": "Son of", "names": ["Bhanumati Basumatary", "Late Hareswar Basumatary"] }
+  },
+  "bride": {
+    "name": "Hemolota", "full": "Hemolota Daimary",
+    "parents": { "of": "Daughter of", "names": ["Purnima Basumatary", "Bipin Chandra Daimary"] }
+  },
   "blessing": "With the blessings of Bathou Bwrai",
   "date": "2027-02-11T20:00:00+05:30",
   "dateLabel": "Thursday · 11 Feb 2027",
@@ -14,38 +19,38 @@
       "title": "Bathou Haba",
       "subtitle": "The wedding before the Bathou",
       "start": "2027-02-11T20:00:00+05:30",
-      "end": "2027-02-11T20:00:00+05:30",
       "venue": "Own Residence",
       "address": "Chaltatola, Kokrajhar, Assam",
-      "note": "The bride serves the first meal of rice and ondlakhari to the groom and to every guest."
+      "pin": "26.414184,90.273264",
+      "note": "Before the sacred Bathou, with prayer and the blessings of our elders, we begin our life together as husband and wife."
     },
     {
       "id": "reception",
       "title": "Reception",
       "subtitle": "Music, Bagurumba and dinner",
-      "start": "2027-06-13T12:00:00+05:30",
-      "end": "2027-06-13T12:00:00+05:30",
+      "start": "2027-02-11T12:00:00+05:30",
       "venue": "Own Residence",
       "address": "Chaltatola, Kokrajhar, Assam",
+      "pin": "26.414184,90.273264",
       "note": "The tunes play from sunset."
     }
   ],
-  "dressCode": [
-    { "who": "Women", "what": "Dokhona with jwmgra. Gwmw yellow, green or any bright colour you love." },
-    { "who": "Men", "what": "Gamsa with khot gosla, or festive formal wear." },
-    { "who": "Every guest", "what": "An aronai will be placed around your neck when you arrive." }
+  "photos": [
+    { "src": "", "alt": "" },
+    { "src": "", "alt": "" },
+    { "src": "", "alt": "" },
+    { "src": "", "alt": "" },
+    { "src": "", "alt": "" }
   ],
-  "story": "We met at a Bwisagu celebration in Kokrajhar, both pretending not to watch the other dance. Seven springs later, we are asking our families and friends to stand with us before the Bathou.",
   "timeline": [
     { "time": "11:30", "title": "Guests arrive", "text": "Welcome with aronai and tea", "art": "step-arrive" },
-    { "time": "20:00", "title": "Hathasuni Haba", "text": "The couple before the Bathou", "art": "step-haba", "artWidth": 36 },
-
     { "time": "12:00", "title": "Reception", "text": "Kham, siphung and Bagurumba", "art": "step-reception" },
-    { "time": "22:00", "title": "Dinner", "text": "Under the lamps at Riverside Garden", "art": "step-dinner" }
+    { "time": "20:00", "title": "Bathou Haba", "text": "The couple before the Bathou", "art": "step-haba", "artWidth": 46 },
+    { "time": "22:00", "title": "Dinner", "text": "Under the lamps at home", "art": "step-dinner" }
   ],
   "travel": [
-    { "title": "Getting there", "text": "Kokrajhar railway station is 4 km away. Rupsi airport is the closest airport, about 40 minutes by car." },
-    { "title": "Transport", "text": "Our cars wait at the station on the morning of the wedding. Call Dwimalu on 98640 21573 to be picked up." }  ],
+    { "title": "Getting there", "text": "Kokrajhar railway station is 4 km away. Rupsi airport is the closest airport, about 40 minutes by car." }
+  ],
   "gift": "Your presence is our gift. If you would like to bless us further, a small box for envelopes will be beside the Bathou.",
   "rsvpBy": "5 Feb 2027"
 }

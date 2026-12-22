@@ -23,7 +23,7 @@ import render_objects as RO             # noqa: E402
 import render_pandal as RP              # noqa: E402
 
 rng = np.random.default_rng(8)
-RES = (200, 200)
+RES = (300, 300)
 
 
 def shot(name, look, pos, fov=28, energy=190, dist=2.4):
@@ -38,7 +38,7 @@ def cm(profile, k=1.0):
 
 def arrive():
     S.reset(256)
-    RO.fold_stack(40, 26, 3.2, 2, S.mat_woven("band-scarlet"), origin=(0, 0, 0), yaw=-.3, uv="wrap", tex_w=40 * 2.9, name="ar")
+    RO.fold_stack(40, 26, 3.2, 2, S.mat_woven("band-aronai", "#D8E8A0"), origin=(0, 0, 0), yaw=-.3, uv="wrap", tex_w=40 * 2.9, name="ar")
     china = S.mat_plain("china", "#F6F0E4", rough=.22, subsurface=.04)
     gold = S.mat_plain("rim", "#D9A84A", rough=.3, metallic=.9)
     y0, K = 7.0, 1.45
@@ -59,8 +59,8 @@ def arrive():
 def haba():
     S.reset(256)
     m_stem = S.mat_succulent()
-    m_leaf = S.mat_plain("sijou-leaf", "#4F8A2A", rough=.45, subsurface=.15)
-    S.lathe("soil", [(0, .003), (.23, .003), (.235, .025), (.22, .03), (0, .032)], S.mat_plain("soil", "#4A3322", rough=1))
+    m_leaf = S.mat_leaf("sijou-leaf", seed=4, light="#6BA032", dark="#23581A", pairs=7)
+    S.lathe("soil", [(0, .003), (.23, .003), (.235, .025), (.22, .03), (0, .032)], S.mat_earth())
     RP.fence(S.mat_bamboo(), S.mat_bamboo("#B98A4E"))
     RP.sijou(m_stem, m_leaf)
     shot("step-haba", (0, 36, 0), (0, 80, 210), fov=26, dist=3.0)

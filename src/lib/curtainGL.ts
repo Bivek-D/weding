@@ -20,7 +20,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform sampler2D cloth;   // RGB colour, A = thread height / 2  (480 x 1388)
+uniform sampler2D cloth;   // RGB colour, A = thread height / 2  (1024 x 2048, mipmapped)
 uniform sampler2D tie;     // emerald aronai tie-back (192 x 38)
 uniform vec2 res;          // canvas size, px
 uniform float t;           // 0 closed .. 1 open
@@ -197,10 +197,17 @@ export function createCurtain(canvas: HTMLCanvasElement): Curtain | null {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    // non-power-of-two sizes: clamp, no mipmaps
+    // the cloth is a power of two in size, so it can have mipmaps: its fine threads stay steady instead of
+    // shimmering as the folds squeeze them
+    const pot = (img.width & (img.width - 1)) === 0 && (img.height & (img.height - 1)) === 0;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pot ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    if (pot) {
+      gl.generateMipmap(gl.TEXTURE_2D);
+      const an = gl.getExtension("EXT_texture_filter_anisotropic");
+      if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     return tx;
   };

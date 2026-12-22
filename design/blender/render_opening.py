@@ -23,8 +23,8 @@ rng = np.random.default_rng(31)
 def swag():
     S.reset(320)
     # the cloth: scarlet ground, the agor border only on the edge that becomes the hem
-    m = S.mat_cloth("jwmgra", ground="#C42A22", border="#8E1E18", thread="#E0B24E", buti=None, edges=("top",))
-    m.node_tree.nodes["Principled BSDF"].inputs["Sheen Tint"].default_value = S.hexrgb("#FFC0A0")
+    m = S.mat_cloth("jwmgra", ground="#A9161C", border="#5E0B1C", thread="#E8B84A", buti="#E0A23A", edges=("top",))
+    m.node_tree.nodes["Principled BSDF"].inputs["Sheen Tint"].default_value = S.hexrgb("#FF9A78")
     span, width = .40, .172
     A, B = Vector((-span / 2, 0, 0)), Vector((span / 2, 0, 0))
     ob, f = S.cloth_strip("swag", A, B, length=.5, width=width, mat=m, nx=130, ny=40, gather=.08, frames=120,
@@ -48,7 +48,7 @@ def swag():
     S.key_light(target=(0, 0, -.1), dist=2.0, size=1.6, energy=120, az=-110, el=40)
     w = .44
     h = w * 230 / 420
-    S.camera((0, -2, -h / 2 + .006), (0, 0, -h / 2 + .006), 0, (420, 230), ortho_width=w)
+    S.camera((0, -2, -h / 2 + .006), (0, 0, -h / 2 + .006), 0, (630, 345), ortho_width=w)
     S.render("swag")
 
 
@@ -58,14 +58,14 @@ def strand():
     src = S.link(S.bpy.data.objects.new("mg", mari))
     src.data.materials.append(S.mat_marigold())
     src.hide_render = True
-    leaf_m = S.mat_plain("leaf", "#3C7A2A", rough=.45, subsurface=.12)
+    leaf_m = S.mat_leaf("leaf", seed=8, light="#5E9A2E", dark="#1F5218", pairs=6)
     zari = S.mat_plain("zari", "#D9A84A", rough=.35, metallic=.85)
     red = S.mat_plain("red", "#C0281E", rough=.55, sheen=.3)
     # the thread, then the flowers threaded on it from the top down, a pair of leaves every few
     z, r, k = -.012, .0165, 0
     while z > -.50:
         x = .0012 * math.sin(k * 1.7)
-        S.instance(src, (x, 0, z), rot=Euler((math.pi / 2 + rng.uniform(-.3, .3), rng.uniform(-.3, .3), rng.uniform(0, 6.3))), scale=r)
+        S.instance(src, (x, 0, z), rot=Euler((math.pi / 2 + rng.uniform(-.3, .3), rng.uniform(-.3, .3), rng.uniform(0, 6.3)), "ZYX").to_quaternion().to_euler("XYZ"), scale=r)
         if k % 4 == 2:
             for sgn in (-1, 1):
                 S.leaf_along(f"lf{k}{sgn}", (x, -.002, z - r * .7), (x + sgn * .012, -.006, z - r * .9), (x + sgn * .02, -.004, z - r * 1.6),
@@ -86,7 +86,7 @@ def strand():
     S.key_light(target=(0, 0, -.25), dist=2.2, size=1.4, energy=200, az=-110, el=40)
     w = .08
     h = w * 600 / 80
-    S.camera((0, -2, -h / 2 + .004), (0, 0, -h / 2 + .004), 0, (80, 600), ortho_width=w)
+    S.camera((0, -2, -h / 2 + .004), (0, 0, -h / 2 + .004), 0, (120, 900), ortho_width=w)
     S.render("strand")
 
 

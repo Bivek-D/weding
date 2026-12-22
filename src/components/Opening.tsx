@@ -7,10 +7,10 @@ import couple from "@/content/couple.json";
 import { useLenis } from "./SmoothScroll";
 import { wander } from "@/lib/flight";
 import { createCurtain, type Curtain } from "@/lib/curtainGL";
+import { createRibbon, UNTIE, type Ribbon } from "@/lib/ribbonGL";
 import s from "./opening.module.css";
 
 const FRAMES = 36;
-const UNTIE_FRAMES = 48;     // design/blender/render_aronai.py -- untie
 const frameSrc = (i: number) => `/art/curtain/${String(i).padStart(2, "0")}.webp`;
 
 /** The cinematic opening: woven doors → curtain sequence (pre-rendered, drawn on a canvas) → swags,
@@ -23,8 +23,9 @@ export default function Opening() {
   const frames = useRef<HTMLImageElement[]>([]);
   const frame = useRef({ i: 0 });
   const [opened, setOpened] = useState(false);
-  const keep = useRef<HTMLImageElement[]>([]);
-  const filmCanvas = useRef<HTMLCanvasElement>(null);
+  const doorTie = useRef<HTMLCanvasElement>(null);
+  const ties = useRef<(Ribbon | null)[]>([]);
+  const door = useRef({ t: 0 });                          // seconds into the untying; 0 while it waits
   const altarRef = useRef<HTMLDivElement>(null);
   const hangs = useRef<(HTMLImageElement | null)[]>([]);
 
@@ -90,11 +91,17 @@ export default function Opening() {
   // set up the curtain (live WebGL, or the frame sequence as a fallback) and keep the canvas sized to the stage
   useEffect(() => {
     let done = false;
-    // the bow's untie film (1 MB) and still are decoded before the cover can be tapped, so the first frames
-    // don't hitch; the Image objects are kept so the decoded bitmaps stay in memory
-    keep.current = ["/art/cover-untie.webp", "/art/cover-bow.webp"].map((src) => { const im = new Image(); im.src = src; return im; });
-    const decoded = Promise.all(keep.current.map((im) => im.decode().catch(() => {})));
-    const go = () => { decoded.then(() => { if (!done) { done = true; setReady(true); } }); };
+    // the aronai tied round the doors is cloth, drawn live
+    const tie = (c: HTMLCanvasElement | null, opts: Parameters<typeof createRibbon>[1]) => {
+      try { return c ? createRibbon(c, opts) : null; } catch (e) { console.warn(e); return null; }
+    };
+    const box = () => [root.current?.clientWidth ?? 375, root.current?.clientHeight ?? 740];
+    const bows = ties.current = [
+      // the knot just clear of the name plate, the fringe on screen
+      tie(doorTie.current, { band: false, origin: () => { const [w, h] = box(); return [w / 2, Math.min(h / 2 + 126, h - 206)]; } }),
+    ];
+    const woven = Promise.all(bows.map((b) => b?.ready.catch(() => {})));
+    const go = () => { woven.then(() => { if (!done) { done = true; setReady(true); } }); };
     const curtain = canvas.current ? createCurtain(canvas.current) : null;
     gl.current = curtain;
     if (curtain) {
@@ -122,6 +129,7 @@ export default function Opening() {
       c.width = Math.round(r.width * dpr);
       c.height = Math.round(r.height * dpr);
       draw();
+      bows.forEach((b) => b?.resize());
     };
     fit();
     window.addEventListener("resize", fit);
@@ -131,9 +139,22 @@ export default function Opening() {
       window.removeEventListener("resize", fit);
       window.clearTimeout(fallback);
       curtain?.dispose();
+      bows.forEach((b) => b?.dispose());
       gl.current = null;
     };
   }, [draw]);
+
+  // the bow waves in a breeze from the moment it's ready, on through the untying, until the cloth has gone
+  useEffect(() => {
+    if (!ready) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const tick = (time: number) => {
+      ties.current[0]?.draw(door.current.t, still ? 0 : time);
+      if (door.current.t >= UNTIE.end) gsap.ticker.remove(tick);
+    };
+    gsap.ticker.add(tick);
+    return () => gsap.ticker.remove(tick);
+  }, [ready]);
 
   // the butterflies on the cover wander about until the tap; their shadows travel with them on the cloth
   useEffect(() => {
@@ -149,6 +170,7 @@ export default function Opening() {
   const open = useCallback(() => {
     if (opened || !ready) return;
     setOpened(true);
+    window.dispatchEvent(new Event("invitation:open")); // the song starts here, inside the guest's tap
     const q = gsap.utils.selector(root);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const tl = gsap.timeline({
@@ -162,52 +184,10 @@ export default function Opening() {
       },
     });
     if (reduce) tl.timeScale(20);
-    // the untie film: 48 frames of 320 x 620 laid out 8 across, 6 down, drawn on a canvas as a true linear
-    // blend of the two frames either side of the playhead ((1 - f) of one plus f of the next, added), so the
-    // motion is continuous and the soft shadow never stacks up or flickers between frames
-    const film = { f: 0 };
-    const fc = filmCanvas.current;
-    const fctx = fc?.getContext("2d");
-    const sheet = keep.current[0];
-    const showFrame = (f: number) => {
-      if (!fc || !fctx || !sheet?.naturalWidth) return;
-      const i = Math.min(UNTIE_FRAMES - 1, Math.floor(f)), j = Math.min(UNTIE_FRAMES - 1, i + 1), k = f - i;
-      const draw = (n: number) => fctx.drawImage(sheet, (n % 8) * 320, Math.floor(n / 8) * 620, 320, 620, 0, 0, fc.width, fc.height);
-      fctx.clearRect(0, 0, fc.width, fc.height);
-      fctx.globalAlpha = 1 - k;
-      draw(i);
-      if (k > 0.01) {
-        fctx.globalCompositeOperation = "lighter";
-        fctx.globalAlpha = k;
-        draw(j);
-        fctx.globalCompositeOperation = "source-over";
-      }
-      fctx.globalAlpha = 1;
-    };
-    showFrame(0);
-
     // slow and soft: every move eases in and out, and each beat overlaps the next (about 15 s in all)
     tl.to(q(`.${s.hint}`), { autoAlpha: 0, duration: 0.6, ease: "sine.out" })
-      // the bow is untied as one continuous motion of cloth (30 rendered frames): the right tail is drawn
-      // out and grows as the right loop runs through the knot into it, then the left; the knot opens and
-      // the freed ends swing loose and fall. The sharp still bow hands over to the film's first frame,
-      // which is the same pose.
-      // swapped in one frame (same pose): a cross-fade would show both shadows at once
-      .set(q(`.${s.untieFilm}`), { autoAlpha: 1 }, 0.3)
-      .set(q(`.${s.bowStill}`), { autoAlpha: 0 }, 0.3)
-      .to(film, { f: UNTIE_FRAMES - 1, duration: 2.6, ease: "none", onUpdate: () => showFrame(film.f) }, 0.3)
-      // the freed ends keep falling past the film's last frame, and are gone
-      .to(q(`.${s.untieFilm}`), { y: 150, autoAlpha: 0, duration: 0.6, ease: "power1.in" }, 2.75);
-    // the untied aronai goes slack: each half is a chain of short pieces hanging from its far end (round the
-    // door edge). Its free end sags first, then the whole length swings down, the wave running out to the
-    // tip, and it slips off the doors.
-    for (const [side, sg] of [[s.ribbonL, 1], [s.ribbonR, -1]] as const) {
-      const segs = q(`.${side} .${s.rseg}`);
-      tl.to(segs, { rotate: (k: number) => sg * (1 + 0.8 * k), duration: 0.8, ease: "sine.in" }, 2.1)
-        .to(segs[0], { rotate: sg * 64, duration: 1.7, ease: "power2.in" }, 2.7)
-        .to(segs.slice(1), { rotate: (k: number) => sg * (3 - 0.3 * k), duration: 1.5, ease: "sine.inOut", stagger: 0.07 }, 2.8)
-        .to(q(`.${side}`), { y: 280, autoAlpha: 0, duration: 1.2, ease: "power2.in" }, 3.7);
-    }
+      // the bow is untied: right tail, left tail, the knot opens, and the cloth falls away
+      .to(door.current, { t: UNTIE.end, duration: UNTIE.end, ease: "none" }, 0.3);
     tl
       // the butterflies resting on the doors take off first
       .to(q(`.${s.flyShadow}`), { autoAlpha: 0, duration: 0.9, ease: "sine.out" }, 0)
@@ -215,29 +195,19 @@ export default function Opening() {
         y: -window.innerHeight * 0.75, x: (i: number) => [-120, 90, 150][i], rotate: (i: number) => [-25, 18, 30][i],
         scale: 0.7, autoAlpha: 0, duration: 2.4, stagger: 0.2, ease: "sine.in",
       }, 0.1)
-      .to(q(`.${s.plaque}`), { scale: 0.97, duration: 0.35, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0.2)
       // the thread seam comes undone stitch by stitch, a spark running down it
       .to(q(`.${s.seam}`), { clipPath: "inset(100% 0 0 0)", duration: 1.7, ease: "sine.inOut" }, 2.5)
       .fromTo(q(`.${s.spark}`), { top: "0%", autoAlpha: 1 }, { top: "100%", duration: 1.7, ease: "sine.inOut" }, 2.5)
       .to(q(`.${s.spark}`), { autoAlpha: 0, duration: 0.4 }, 4.1)
-      // the badge parts along its diamond column
-      .to(q(`.${s.liftL}`), { x: -7, rotate: -2, duration: 0.9, ease: "power2.out" }, 3.9)
-      .to(q(`.${s.liftR}`), { x: 7, rotate: 2, duration: 0.9, ease: "power2.out" }, 3.9)
+      // the name plate the aronai held comes free: it lifts toward us and is gone
+      .to(q(`.${s.plate}`), { y: -26, scale: 1.14, rotationX: -9, duration: 1.5, ease: "sine.inOut" }, 2.3)
+      .to(q(`.${s.plate}`), { autoAlpha: 0, duration: 0.9, ease: "sine.in" }, 2.95)
       // doors swing outward on their hinges while the view eases in
       .to(q(`.${s.leafL}`), { rotateY: -100, duration: 4.2, ease: "sine.inOut" }, 4.5)
       .to(q(`.${s.leafR}`), { rotateY: 100, duration: 4.2, ease: "sine.inOut" }, 4.5)
       .to(q(`.${s.leafShade}`), { opacity: 0.8, duration: 4.2, ease: "sine.inOut" }, 4.5)
       .to(q(`.${s.doorsBack}`), { opacity: 0, duration: 2.6, ease: "sine.inOut" }, 5.0)
       .fromTo(q(`.${s.stage}`), { scale: 1.1 }, { scale: 1, duration: 5.4, ease: "sine.out" }, 4.5)
-      // the curtain bow comes undone: the loops pull through the knot, the tails loosen, then it drops
-      // to the floor with its tails trailing up behind it, and is gone as the curtains part
-      .to(q(`.${s.cbowBody}`), { scaleX: 0.3, scaleY: 0.72, duration: 0.6, ease: "power2.in" }, 6.4)
-      .to(q(`.${s.cbowTailL}`), { rotate: 9, duration: 0.5, ease: "sine.out" }, 6.5)
-      .to(q(`.${s.cbowTailR}`), { rotate: -9, duration: 0.5, ease: "sine.out" }, 6.5)
-      .to(q(`.${s.cbow}`), { y: () => (root.current?.clientHeight ?? 700) * 0.62, rotate: 16, duration: 1.15, ease: "power2.in" }, 6.95)
-      .to(q(`.${s.cbowTailL}`), { rotate: 62, duration: 1.15, ease: "power2.in" }, 6.95)
-      .to(q(`.${s.cbowTailR}`), { rotate: -48, duration: 1.15, ease: "power2.in" }, 6.95)
-      .to(q(`.${s.cbow}`), { autoAlpha: 0, duration: 0.45, ease: "sine.in" }, 7.75)
       // curtains: glide through the pre-rendered sequence
       .to(frame.current, { i: FRAMES - 1, duration: 4.6, ease: "sine.inOut", onUpdate: draw }, 7.3)
       // swags settle in one by one, centre pair first
@@ -261,7 +231,8 @@ export default function Opening() {
       // names arrive softly, as if coming into focus
       .fromTo(q(`.${s.names} > *`), { autoAlpha: 0, y: 16, filter: "blur(6px)" }, {
         autoAlpha: 1, y: 0, filter: "blur(0px)", duration: 1.8, stagger: 0.2, ease: "power2.out", clearProps: "filter",
-      }, 12.6)      .fromTo(q(`.${s.scroll}`), { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.2, ease: "sine.out" }, ">-0.4");
+      }, 12.6)
+      .fromTo(q(`.${s.scroll}`), { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.2, ease: "sine.out" }, ">-0.4");
   }, [opened, ready, lenis, draw]);
 
   return (
@@ -274,14 +245,14 @@ export default function Opening() {
         <img className={`${s.banana} ${s.bananaL} depth`} style={{ "--d": 4 } as React.CSSProperties} src="/art/banana-l.webp" alt="" />
         <img className={`${s.banana} ${s.bananaR} depth`} style={{ "--d": 4 } as React.CSSProperties} src="/art/banana-r.webp" alt="" />
         {/* names sit in the gap between the curtains */}
-        <div className={`${s.names} depth`} style={{ "--d": 2 } as React.CSSProperties}>
+        <div className={`${s.names} depth`} style={{ "--d": 2, "--n": LONGEST } as React.CSSProperties}>
           <p className={`caps ${s.blessing}`}>{couple.blessing.replace(" of ", "\n of ").split("\n").map((l) => <span key={l} style={{ display: "block" }}>{l}</span>)}</p>
           <div className={`agor-rule ${s.rule}`}><span /></div>
           <h1 className={`display ${s.name}`}>{couple.groom.name}</h1>
-          <p className={s.parents}>{couple.groom.parents}</p>
+          <Parents {...couple.groom.parents} />
           <p className={`display ${s.amp}`}>&amp;</p>
           <h1 className={`display ${s.name}`}>{couple.bride.name}</h1>
-          <p className={s.parents}>{couple.bride.parents}</p>
+          <Parents {...couple.bride.parents} />
           <p className={`caps ${s.date}`}>{couple.dateLabel}</p>
         </div>
         {/* aronai hung on the walls either side of the shrine (placed by the effect above) */}
@@ -291,25 +262,19 @@ export default function Opening() {
         ))}
         <div ref={altarRef} className={`${s.altar} depth`} style={{ "--d": 6 } as React.CSSProperties} data-speed="0.12">
           {/* the shrine's frame is dressed with aronai: two festoons, and an end with its fringe at each post */}
-          <img src="/art/altar.webp" alt="The Bathou altar: a sijou plant in its bamboo fence, its frame hung with aronai" width={600} height={621} />
+          <img src="/art/altar.webp" alt="The Bathou altar: a sijou plant in its bamboo fence, its frame hung with aronai" width={900} height={920} />
           {/* the two ends of the aronai knotted round the fence, waving in a breeze (a 32-frame loop) */}
           <span className={s.fenceTail} aria-hidden />
           <div className={s.lamps}>
             {Array.from({ length: 5 }, (_, i) => (
               <div className={s.lamp} key={i}>
                 <span className={s.lampGlow} />
-                <img className={s.lampImg} src="/art/lamp.webp" alt="" width={88} height={120} />
+                <img className={s.lampImg} src="/art/lamp.webp" alt="" width={132} height={180} />
               </div>
             ))}
           </div>
         </div>
         <canvas ref={canvas} className={`${s.curtains} depth`} style={{ "--d": 9 } as React.CSSProperties} aria-hidden />
-        {/* an aronai bow tying the closed curtains together; it comes undone and falls as they open */}
-        <div className={s.cbow} aria-hidden>
-          <img className={s.cbowTailL} src="/art/cbow-tail-l.webp" alt="" />
-          <img className={s.cbowTailR} src="/art/cbow-tail-r.webp" alt="" />
-          <img className={s.cbowBody} src="/art/cbow-body.webp" alt="" />
-        </div>
         <div className={`${s.valance} depth`} style={{ "--d": 11 } as React.CSSProperties} aria-hidden>
           {[25, 75].map((x) => <img key={x} className={s.strand} src="/art/strand.webp" alt="" style={{ left: `${x}%` }} />)}
           {[0, 1, 2, 3].map((i) => <img key={i} className={s.swag} src="/art/swag.webp" alt="" style={{ left: `${i * 25 - 4}%` }} />)}
@@ -318,8 +283,7 @@ export default function Opening() {
         <div className={`${s.flies} depth`} style={{ "--d": 14 } as React.CSSProperties} aria-hidden>
           {[0, 1, 2].map((i) => (
             <div key={i} className={s.fly} style={{ left: `${[26, 47, 70][i]}%` }}>
-              <img className={s.wingL} src="/art/wing.webp" alt="" />
-              <img className={s.wingR} src="/art/wing.webp" alt="" />
+              <Wings />
             </div>
           ))}
         </div>
@@ -337,14 +301,9 @@ export default function Opening() {
           <Leaf side="R" />
           <div className={s.seam} />
           <span className={s.spark} aria-hidden />
-          {/* one aronai tied round the doors in a bow under the badge (Blender renders: the band, and the
-              bow's two loops, knot and two tails on one frame, so it can be untied piece by piece) */}
-          <div className={s.bow} aria-hidden>
-            <Ribbon side="L" />
-            <Ribbon side="R" />
-            <img className={s.bowStill} src="/art/cover-bow.webp" alt="" />
-            <canvas ref={filmCanvas} className={s.untieFilm} width={640} height={1240} />
-          </div>
+          {/* a full bow of gold and crimson cloth under the name plate */}
+          <canvas ref={doorTie} className={s.doorTie} aria-hidden />
+          <Plate />
           {[0, 1, 2].map((i) => (
             <div key={i} className={`${s.coverFly} ${s[`cf${i}`]}`} aria-hidden>
               <div className={s.flyShadow}><Wings /></div>
@@ -352,7 +311,7 @@ export default function Opening() {
             </div>
           ))}
         </div>
-        <button className={s.tap} onClick={open} aria-label="Open the invitation" aria-busy={!ready}>
+        <button className={s.tap} onClick={open} aria-label={`Open the invitation of ${couple.groom.name} and ${couple.bride.name}`} aria-busy={!ready}>
           <span className={`caps ${s.hint}`}>{ready ? "Tap to open" : "Weaving your invitation"}</span>
         </button>
       </div>
@@ -360,12 +319,38 @@ export default function Opening() {
   );
 }
 
-/** One half of the ribbon, from the door edge in to the knot: ten short pieces, each nested in the one
- *  before and hinged where they meet, so the ribbon can bend anywhere along its length. */
-function Ribbon({ side }: { side: "L" | "R" }) {
-  let chain: React.ReactNode = null;
-  for (let k = 9; k >= 0; k--) chain = <span className={s.rseg} style={{ "--k": k } as React.CSSProperties}>{chain}</span>;
-  return <span className={`${s.ribbon} ${side === "L" ? s.ribbonL : s.ribbonR}`}>{chain}</span>;
+/** the longer first name's length: the names are sized so it fits (--n) */
+const LONGEST = Math.max(couple.groom.name.length, couple.bride.name.length);
+
+function Parents({ of, names }: { of: string; names: string[] }) {
+  return (
+    <p className={s.parents}>
+      <span>{of}</span>
+      {names.map((n, i) => <span key={n}>{n}{i < names.length - 1 ? " &" : ""}</span>)}
+    </p>
+  );
+}
+
+/** the medallion: the couple in engraved gold, their names and date round them (all in the picture) */
+function Plate() {
+  return (
+    <div className={s.plate}>
+      <img src="/art/nameplate.webp" alt="" width={780} height={780} />
+    </div>
+  );
+}
+
+/** One door's half of the marigold toran: a band of flowers, a festoon with cream strings, and strands that sway from it. */
+function Toran({ side }: { side: "L" | "R" }) {
+  return (
+    <div className={`${s.toran} ${side === "L" ? s.toranL : s.toranR}`} aria-hidden>
+      <img src={`/art/toran-${side.toLowerCase()}.webp`} alt="" />
+      {([["long", 58, 14], ["short", 112, 35], ["short", 7, 28]] as const).map(([kind, x, y], i) => (
+        <img key={i} className={s.strandFall} src={`/art/toran-${kind}.webp`} alt=""
+          style={{ left: `${((side === "L" ? x : 195 - x) + 5 - 15) / 2.05}%`, top: `${y / 0.84}%`, animationDelay: `${-(i * 1.3 + (side === "L" ? 0 : 0.8))}s` }} />
+      ))}
+    </div>
+  );
 }
 
 function Wings() {
@@ -373,46 +358,23 @@ function Wings() {
     <>
       <img className={s.wingL} src="/art/wing.webp" alt="" />
       <img className={s.wingR} src="/art/wing.webp" alt="" />
+      {/* one body between the wings, with its feelers */}
+      <svg className={s.torso} viewBox="0 0 20 60">
+        <path d="M9 14 C8 7 5 4 2 3 M11 14 C12 7 15 4 18 3" fill="none" stroke="#3a231c" strokeWidth="1.3" strokeLinecap="round" />
+        <ellipse cx="10" cy="16" rx="3" ry="3.4" fill="#3a231c" /><ellipse cx="10" cy="34" rx="3.1" ry="17" fill="#4a2d22" />
+      </svg>
     </>
   );
 }
 
-/** One door leaf: woven cloth, the raised aronai column and hem, and its half of the badge. */
+/** One door leaf: handloom cloth, its striped border along the edge where the doors meet. */
 function Leaf({ side }: { side: "L" | "R" }) {
   const L = side === "L";
   return (
     <div className={`${s.leaf} ${L ? s.leafL : s.leafR}`}>
       <div className={`${s.leafFace} ${L ? "" : s.mirror}`} />
-      <div className={s.hem} />
-      <div className={s.column} />
-      <div className={`${s.shadowClip} ${L ? s.clipL : s.clipR}`} aria-hidden>
-        <div className={s.plaqueShadow} />
-      </div>
-      <div className={`${s.lift} ${L ? s.liftL : s.liftR}`}>
-        <div className={`${s.plaqueHalf} ${L ? s.halfL : s.halfR}`}><Plaque /></div>
-        <span className={`${s.edge} ${L ? s.edgeL : s.edgeR}`} aria-hidden />
-      </div>
+      <Toran side={side} />
       <div className={s.leafShade} />
-    </div>
-  );
-}
-
-const dateParts = (() => {
-  const d = new Date(couple.date);
-  return [d.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" }), String(d.getUTCFullYear())];
-})();
-
-function Plaque() {
-  return (
-    <div className={s.plaque}>
-      <img src="/art/plaque.webp" alt="" width={400} height={460} />
-      {/* the groom's name rides the left door, the bride's the right; the badge parts along the diamond column */}
-      <div className={s.plaqueText}>
-        <span className={`display ${s.pName} ${s.pL}`}>{couple.groom.name}</span>
-        <span className={`display ${s.pName} ${s.pR}`}>{couple.bride.name}</span>
-        <span className={`caps ${s.pDate} ${s.pL}`}>{dateParts[0]}</span>
-        <span className={`caps ${s.pDate} ${s.pR}`}>{dateParts[1]}</span>
-      </div>
     </div>
   );
 }

@@ -6,6 +6,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import couple from "@/content/couple.json";
 import Reveal from "./Reveal";
 import Raised from "./Raised";
+import Notes from "./Notes";
+import type { Note } from "@/lib/store";
 import { downloadIcs, mapUrl } from "@/lib/calendar";
 import s from "./sections.module.css";
 
@@ -43,12 +45,15 @@ export function Welcome() {
       <Raised src="vine-l" width={40} lift={6} className={`${s.vine} ${s.vineL}`} />
       <Raised src="vine-r" width={40} lift={6} className={`${s.vine} ${s.vineR}`} />
       <div className="stack">
-        <Reveal className={s.peacocks}>
-          <Raised src="peacocks" width={286} lift={9}
-            alt="Two embroidered peacocks facing each other over a peacock-eye medallion, as in the agor of a dokhona" />
+        <Reveal className={s.couple}>
+          <img src="/art/relief/couple.webp" width={620} height={1049}
+            alt={`${WHO}, the groom in a gamsa with an aronai, the bride in a dokhona and jwmgra`} />
         </Reveal>
         <Heading kicker="Haba · our wedding">Welcome</Heading>
         <Reveal as="p" className="lead" delay={0.1}>{couple.welcome}</Reveal>
+        <Reveal className={s.folded} delay={0.1}>
+          <img src="/art/fold-aronai.webp" alt="Folded aronai, ready for the guests" />
+        </Reveal>
         <Reveal as="p" className={`caps soft ${s.aside}`} delay={0.15}>Khulumbai · an aronai awaits you</Reveal>
       </div>
     </section>
@@ -111,17 +116,18 @@ export function Events() {
           const d = new Date(e.start);
           const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
           const day = d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "Asia/Kolkata" });
+          const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
           return (
             <Reveal className={`arch ${s.event}`} key={e.id} delay={i * 0.1}>
-              <Raised src="swag" width={210} lift={8} className={s.archSwag} />
-              <img className={s.eventArt} src={`/art/${e.id === "haba" ? "meal" : "instruments"}.webp`} alt={e.id === "haba"
-                ? "Rice and ondlakhari served on a banana leaf, with a wooden hatha" : "A kham drum, a siphung flute and jotha cymbals"} />
+              <Raised src="arch-swag" width={210} lift={8} className={s.archSwag} />
+              <img className={s.eventArt} src={`/art/${e.id === "haba" ? "bathou" : "instruments"}.webp`} alt={e.id === "haba"
+                ? "The Bathou: a sijou plant in its bamboo fence, an aronai tied round it, lamps on either side" : "A kham drum, a siphung flute and jotha cymbals"} />
               <h3 className={`display ${s.eventTitle}`}>{e.title}</h3>
               <p className="caps soft">{e.subtitle}</p>
               <div className={s.block}>
                 <p className={`display ${s.blockHead}`}>When</p>
                 <p className="caps soft">On {day}</p>
-                <p className={`display ${s.big}`}>{couple.dateLabel.split("·")[1]?.trim()}</p>
+                <p className={`display ${s.big}`}>{date}</p>
                 <p className={s.mid}>{time}</p>
               </div>
               <div className={s.block}>
@@ -137,66 +143,6 @@ export function Events() {
             </Reveal>
           );
         })}
-      </div>
-    </section>
-  );
-}
-
-/** Dress code: the three folded garments as a still life; Bagurumba butterflies drift across as you scroll. */
-export function DressCode() {
-  const root = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>(`.${s.drift}`).forEach((el, i) => {
-        gsap.fromTo(el, { x: i % 2 ? 300 : -60, y: 60 + i * 160 }, {
-          x: i % 2 ? -60 : 300, y: i * 130, rotate: i % 2 ? -12 : 10, ease: "none",
-          scrollTrigger: { trigger: root.current, start: "top bottom", end: "bottom top", scrub: 1.4 },
-        });
-      });
-    }, root);
-    return () => ctx.revert();
-  }, []);
-  const art = ["fold-dokhona", "fold-gamsa", "fold-aronai"];
-  const alt = ["A folded dokhona", "A folded gamsa", "A folded aronai"];
-  return (
-    <section ref={root} className={`section ${s.clip}`}>
-      <div className={s.drifts} aria-hidden>
-        {[0, 1].map((i) => (
-          <div key={i} className={s.drift}>
-            <img className={s.wl} src="/art/wing.webp" alt="" />
-            <img className={s.wr} src="/art/wing.webp" alt="" />
-          </div>
-        ))}
-      </div>
-      <div className="stack">
-        <Heading kicker="Wear your colours">Dress code</Heading>
-        <ul className={s.dress}>
-          {couple.dressCode.map((d, i) => (
-            <Reveal as="li" key={d.who} delay={i * 0.08}>
-              <img className={s.garment} src={`/art/${art[i] ?? "fold-aronai"}.webp`} alt={alt[i] ?? ""} />
-              <p className={`display ${s.who}`}>{d.who}</p>
-              <p className="soft">{d.what}</p>
-            </Reveal>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-export function Story() {
-  return (
-    <section className="section">
-      <div className="stack">
-        <Reveal className={s.storyArt}>
-          <Raised src="butterfly-l" width={66} lift={12} className={`${s.fly} ${s.flyL}`}
-            alt="An embroidered Bagurumba butterfly" />
-          <img className={s.knotArt} src="/art/knot.webp" alt="An emerald aronai and a scarlet aronai tied together" />
-          <Raised src="butterfly-r" width={60} lift={12} className={`${s.fly} ${s.flyR}`} />
-        </Reveal>
-        <Heading kicker="Seven springs">Our story</Heading>
-        <Reveal as="p" className="lead" delay={0.1}>{couple.story}</Reveal>
-        <Reveal as="p" className={`display ${s.quote}`} delay={0.15}>Two families, one knot</Reveal>
       </div>
     </section>
   );
@@ -224,13 +170,18 @@ export function Timeline() {
   return (
     <section ref={root} className="section">
       <div className="stack">
-        <Emblem src="lamp" alt="A lit brass saki lamp" width={56} />
+        {/* a lit lamp cradled between two sprays of marigold */}
+        <Reveal className={s.gate}>
+          <Raised src="sprig-bl" width={104} lift={6} />
+          <img className={s.gateLamp} src="/art/lamp.webp" alt="A lit brass saki lamp" />
+          <Raised src="sprig-br" width={104} lift={6} />
+        </Reveal>
         <Heading kicker={`On ${couple.dateLabel.split("·")[1]?.trim()}`}>The big day</Heading>
       </div>
       <ol className={s.steps}>
         <span className={s.track} aria-hidden><span className={s.thread} /></span>
         {couple.timeline.map((t) => {
-          const w = ("artWidth" in t && t.artWidth) || 50;   // tall objects are shown narrower
+          const w = ("artWidth" in t && t.artWidth) || 58;   // tall objects are shown narrower
           return (
           <li key={t.title} className={s.step}>
             <Raised src={t.art} width={w} lift={5} className={s.bead} style={{ left: 100 - w / 2 }} />
@@ -249,9 +200,9 @@ export function Timeline() {
 
 export function Travel() {
   return (
-    <section className="section">
+    <section className={`section ${s.travelPage}`}>
       <div className="stack">
-        <Heading kicker="Coming to Kokrajhar">Travel &amp; stay</Heading>
+        <Heading kicker="Coming to Kokrajhar">Travel</Heading>
         {couple.travel.map((t, i) => (
           <Reveal className={`paper ${s.travel}`} key={t.title} delay={i * 0.08}>
             <span className="paper-face" />
@@ -260,6 +211,7 @@ export function Travel() {
           </Reveal>
         ))}
       </div>
+      <img className={s.travelFlowers} src="/art/meadow.webp" alt="" />
     </section>
   );
 }
@@ -268,7 +220,11 @@ export function Gift() {
   return (
     <section className="section">
       <div className="stack">
-        <Emblem src="plate" alt="A brass plate with a folded aronai and marigolds" width={200} />
+        <div className={s.offering}>
+          <img className={s.hung} src="/art/aronai-hang.webp" alt="" />
+          <Emblem src="plate" alt="A brass plate with a folded aronai and marigolds" width={210} />
+          <img className={s.hung} src="/art/aronai-hang.webp" alt="" />
+        </div>
         <Heading kicker="With blessings">Gifts</Heading>
         <Reveal as="p" className="lead" delay={0.1}>{couple.gift}</Reveal>
       </div>
@@ -279,6 +235,7 @@ export function Gift() {
 export function Rsvp() {
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [error, setError] = useState("");
+  const [mine, setMine] = useState<Note | null>(null);
   async function submit(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const data = Object.fromEntries(new FormData(ev.currentTarget));
@@ -287,6 +244,7 @@ export function Rsvp() {
       const r = await fetch("/api/rsvp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Something went wrong");
+      setMine(j.note ?? null);
       setState("done");
     } catch (e) {
       setError((e as Error).message);
@@ -297,6 +255,8 @@ export function Rsvp() {
     <section className={`section ${s.withVines}`} id="rsvp">
       <Raised src="vine-l" width={40} lift={6} className={`${s.vine} ${s.vineL}`} />
       <Raised src="vine-r" width={40} lift={6} className={`${s.vine} ${s.vineR}`} />
+      <Raised src="vine-r" width={40} lift={6} className={`${s.vine} ${s.vineL} ${s.vineLow}`} />
+      <Raised src="vine-l" width={40} lift={6} className={`${s.vine} ${s.vineR} ${s.vineLow}`} />
       <div className="stack">
         <Heading>RSVP</Heading>
         <Reveal className={`paper ${s.rsvpCard}`} delay={0.1}>
@@ -338,9 +298,11 @@ export function Rsvp() {
                 </select>
               </label>
               <label className={s.field}>
-                <span>A blessing for the couple</span>
-                <textarea name="message" rows={3} placeholder="A wish, a memory, anything you would like us to read" />
+                <span>A note for us</span>
+                <textarea name="message" rows={3} maxLength={300} placeholder="A wish, a memory, a blessing" />
+                <span className={`soft ${s.hint}`}>Shown below with your name, for everyone to read</span>
               </label>
+              <input className={s.trap} name="website" tabIndex={-1} autoComplete="off" aria-hidden />
               {state === "error" && <p className={s.error} role="alert">{error}</p>}
               <button className="link" type="submit" disabled={state === "sending"}>
                 {state === "sending" ? "Sending" : "Send RSVP"}
@@ -348,6 +310,7 @@ export function Rsvp() {
             </form>
           )}
         </Reveal>
+        <Notes mine={mine} />
       </div>
     </section>
   );
@@ -357,21 +320,33 @@ export function Rsvp() {
 export function Divider() {
   return (
     <Reveal className={s.divider}>
-      <Raised src="divider" width={194} lift={5} />
+      <Raised src="divider" width={240} lift={5} />
     </Reveal>
+  );
+}
+
+/** Marigolds hung right across, a long strand at each edge; the next page starts under its curves. */
+export function Festoon() {
+  return (
+    <div className={s.festoon} aria-hidden>
+      <Raised src="festoon" width="100%" lift={9} />
+    </div>
   );
 }
 
 export function Footer() {
   return (
     <footer className={`section ${s.footer}`}>
-      <Raised src="sprig-bl" width={84} lift={7} className={`${s.corner} ${s.footBL}`} />
-      <Raised src="sprig-br" width={84} lift={7} className={`${s.corner} ${s.footBR}`} />
+      {/* it closes as it opened: the toran, and marigolds along the ground */}
+      <div className={s.closing} aria-hidden>
+        <img src="/art/toran-l.webp" alt="" /><img src="/art/toran-r.webp" alt="" />
+      </div>
+      <img className={s.ground} src="/art/meadow.webp" alt="" />
       <div className="stack">
         <img className={s.lamp} src="/art/lamps3.webp" alt="Three brass lamps, lit" />
         <p className="caps kicker">With love</p>
         <p className={`display ${s.sign}`}>{couple.groom.name}<span>&amp;</span>{couple.bride.name}</p>
-        <Raised src="divider" width={180} lift={5} />
+        <Raised src="divider" width={220} lift={5} />
         <p className="caps soft">{couple.place}</p>
       </div>
     </footer>

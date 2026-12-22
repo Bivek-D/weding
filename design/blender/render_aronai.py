@@ -74,7 +74,7 @@ def scarf(name, pts, W, base_normal=(0, -1, 0), m=26):
     return ob, ends
 
 
-def warp_fringe(name, p, t, side, W, length, red="#A3121B", rng=rng, cord=None):
+def warp_fringe(name, p, t, side, W, length, red="#0A6A36", rng=rng, cord=None):
     """A handloom fringe: the warp threads left long at the end, twisted together in small groups and
     knotted. Pass a freshly seeded rng to get the same fringe every time (animation frames)."""
     cord = cord or S.mat_plain(f"{name}-cord", red, rough=.7, sheen=.5)
@@ -133,7 +133,7 @@ def hang():
     warp_fringe("hf", p, t, sd, W, .03, rng=np.random.default_rng(9))
     # the rod, the cord and the nail
     S.bamboo_pole("rod", (-.062, .0, .0), (.062, .0, .0), .0055, S.mat_bamboo())
-    cord = S.mat_plain("cord", "#A3121B", rough=.7, sheen=.4)
+    cord = S.mat_plain("cord", "#0A6A36", rough=.7, sheen=.4)
     S.tube("cord", [(-.055, -.002, .003), (-.03, -.002, .05), (0, -.002, .085), (.03, -.002, .05), (.055, -.002, .003)],
            [.0013] * 5, cord, sides=8)
     nail = S.lathe("nail", [(0, 0), (.006, 0), (.0065, .002), (.003, .004), (0, .0045)], S.mat_brass(), seg=24)
@@ -231,7 +231,7 @@ def cover():
             ob.data.materials.append(S.mat_aronai("ck", 2000, W * 1000, u0=.48, u1=.51, **tex))
             for i, zz in enumerate((.009, -.01)):
                 S.tube(f"crease{i}", [(-.017, -.019, zz), (0, -.023, zz + .002), (.017, -.019, zz)], [.0016] * 3,
-                       S.mat_plain(f"cr{i}", "#7E0E15", rough=.8), sides=8)
+                       S.mat_plain(f"cr{i}", "#064A25", rough=.8), sides=8)
         else:
             sgn = -1 if part.endswith("l") else 1
             ob, ends = scarf("tail", tail(sgn), W, base_normal=(0, -1, 0))
@@ -256,7 +256,7 @@ def untie():
     S.reset(256)                 # enough samples that the soft shadow doesn't shimmer frame to frame
     mats = {k: S.mat_aronai(f"u{k}", 2000, W * 1000, u0=a, u1=b, **tex)
             for k, (a, b) in {"loopL": (.35, .45), "loopR": (.55, .65), "knot": (.48, .51), "tail": (.9, 1.0)}.items()}
-    crease = S.mat_plain("ucr", "#7E0E15", rough=.8)
+    crease = S.mat_plain("ucr", "#064A25", rough=.8)
     # the doors' cloth just behind the bow, as a shadow catcher: the bow's own shadow is part of every
     # frame (no CSS shadow filter to redraw while it plays)
     wall = S.mesh_obj("doors", [(-.4, .02, .2), (-.4, .02, -.7), (.4, .02, -.7), (.4, .02, .2)], [(0, 1, 2, 3)], smooth=False)   # facing the camera and light

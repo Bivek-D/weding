@@ -10,9 +10,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
 ART = os.path.abspath(os.path.join(HERE, "..", "..", "site", "public", "art"))
 MIRROR = {"banana-l": "banana-r", "bush-l": "bush-r"}
-NOCROP = {"cover-bow", "lamp", "swag", "strand", "aronai-badge", "aronai-hang", "cbow-body", "cbow-tail-l", "cbow-tail-r"}     # the page places these by their exact frames
+NOCROP = {"toran-l", "toran-r", "toran-long", "toran-short", "nameplate", "lamp", "swag", "strand", "aronai-badge", "aronai-hang"}     # the page places these by their exact frames
+# render_pages.py's pieces that the page lifts off the cloth (Raised): exact frames too. Its swag is published
+# apart from the stage's own swag, so it is rendered under its own name
+RELIEF = {"garland", "arch-swag", "divider", "festoon", "sprig-tl", "sprig-bl", "sprig-br", "vine-l", "vine-r"}
+NOCROP |= RELIEF | {"meadow"}
 # rendered at 2x for clean edges, published at the page's size (the aronai stay at 2x: the page sizes them)
-RESIZE = {"strand": (40, 300)}
+RESIZE = {"strand": (60, 450)}
 
 
 def clean(img):
@@ -24,17 +28,20 @@ def clean(img):
 
 # floor shadows that run past the sides of the frame: fade them out over this many px from each side
 # (otherwise the image edge cuts them off in a hard vertical line), and soften them a little
-SHADOW_FADE = {"altar": (140, .7)}
+SHADOW_FADE = {"altar": (210, .7)}
 # floor shadows that should only pool round where the object stands (the catcher also darkens the whole
 # floor in a rectangle that ends in hard lines): keep them inside an ellipse round the contact point
 # (cx, cy, rx, ry as fractions of the image, strength)
-SHADOW_POOL = {"banana-l": (.5, 1.0, .3, .2, .8), "bush-l": (.5, 1.0, .45, .3, .8)}
+SHADOW_POOL = {"lamp": (.5, .88, .48, .14, .7), "lamps3": (.5, .86, .5, .2, .7), "bathou": (.5, .84, .5, .16, .6), "banana-l": (.5, 1.0, .3, .2, .8), "bush-l": (.5, 1.0, .45, .3, .8)}
 
 
 def _shadow_px(img):
     import numpy as np
+    import scipy.ndimage as nd
     a = np.asarray(img).astype(np.float32)
-    return a, (a[..., :3].max(axis=2) < 45) & (a[..., 3] < 250)
+    # not the soft edges of the objects themselves (that would nibble their outlines)
+    solid = nd.binary_dilation(nd.binary_opening((a[..., 3] > 235) & (a[..., :3].max(axis=2) >= 45), iterations=1), iterations=2)
+    return a, (a[..., :3].max(axis=2) < 45) & (a[..., 3] < 250) & ~solid
 
 
 def pool_shadow(img, cx, cy, rx, ry, k):
@@ -131,12 +138,18 @@ for name in names:
         img = pool_shadow(img, *SHADOW_POOL[name])
     if name in RESIZE:
         img = img.resize(RESIZE[name], Image.LANCZOS)
+    if name in RELIEF or name == "meadow":                       # as bright as the cover's toran, which the page lifts with a filter
+        r, g, b, al = img.split()
+        up = lambda c: c.point(lambda v: min(255, round(v * 1.26)))
+        img = Image.merge("RGBA", (up(r), up(g), up(b), al))
     dest = ART
     if name.startswith("step-"):
         # the timeline's objects: lifted off the paper by the page (Raised), so they live with the relief art,
-        # and shown at about 44px, so 132px (3x) is plenty
+        # and shown at about 60px, so 190px (3x) is plenty
         dest = os.path.join(ART, "relief")
-        img.thumbnail((132, 132), Image.LANCZOS)
+        img.thumbnail((190, 190), Image.LANCZOS)
+    if name in RELIEF:
+        dest = os.path.join(ART, "relief")
     img.save(os.path.join(dest, f"{name}.webp"), quality=88, method=6)
     print("published", f"{name}.webp", img.size)
     if name in MIRROR:

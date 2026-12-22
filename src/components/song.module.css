@@ -1,0 +1,20 @@
+/* the song's button: a small round of paper at the card's lower right; bars move while it plays */
+.song {
+  position: fixed; z-index: 40; bottom: calc(16px + env(safe-area-inset-bottom)); right: calc((100vw - var(--col)) / 2 + 20px);
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: var(--paper-hi); border: 1px solid var(--gold-l); color: var(--maroon);
+  box-shadow: 0 1px 2px rgb(80 50 20 / .2), 0 6px 14px rgb(80 50 20 / .2);
+  animation: show 1s ease-out both;
+}
+.bars { position: relative; display: flex; align-items: center; gap: 3px; height: 18px; }
+.bars i { width: 2px; height: 18px; border-radius: 1px; background: currentColor; transform: scaleY(.22); }
+.song[data-playing="true"] .bars i { animation: beat 1.1s ease-in-out infinite alternate; }
+.song[data-playing="true"] .bars i:nth-child(2) { animation-duration: .8s; animation-delay: -.5s; }
+.song[data-playing="true"] .bars i:nth-child(3) { animation-duration: 1.3s; animation-delay: -.9s; }
+.song[data-playing="true"] .bars i:nth-child(4) { animation-duration: .9s; animation-delay: -.3s; }
+/* off: a line through it */
+.song[data-playing="false"] .bars { opacity: .65; }
+.song[data-playing="false"] .bars::after { content: ""; position: absolute; left: 50%; top: 50%; width: 26px; height: 1.5px; background: currentColor; transform: translate(-50%, -50%) rotate(-45deg); }
+@keyframes beat { from { transform: scaleY(.25); } to { transform: scaleY(.95); } }
+@keyframes show { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .song[data-playing="true"] .bars i { animation: none; transform: scaleY(.7); } }

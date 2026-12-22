@@ -12,6 +12,8 @@ import os
 import bmesh
 import bpy
 import numpy as np
+
+import aronai_design as AD
 from mathutils import Euler, Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -115,7 +117,7 @@ def camera(pos, look, fov_y, res, ortho_width=None):
     sc = bpy.context.scene
     sc.camera = ob
     sc.render.resolution_x, sc.render.resolution_y = res
-    sc.render.resolution_percentage = 100
+    sc.render.resolution_percentage = int(os.environ.get("RES_PCT", "100"))   # e.g. 200 for twice the size
     return ob
 
 
@@ -176,79 +178,169 @@ def _mat(name):
     return m, nt, bsdf
 
 
+def _ramp(nt, fac, stops):
+    """A colour ramp node: stops = [(position, hex)]. Returns its colour output."""
+    n = nt.nodes.new("ShaderNodeValToRGB")
+    cr = n.color_ramp
+    cr.elements[0].position, cr.elements[0].color = stops[0][0], hexrgb(stops[0][1])
+    cr.elements[1].position, cr.elements[1].color = stops[-1][0], hexrgb(stops[-1][1])
+    for p, c in stops[1:-1]:
+        cr.elements.new(p).color = hexrgb(c)
+    nt.links.new(fac, n.inputs[0])
+    return n.outputs["Color"]
+
+
+def _noise(nt, vec, scale, detail=6, rough=.55, stretch=None):
+    if stretch:
+        mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = stretch
+        nt.links.new(vec, mp.inputs[0]); vec = mp.outputs[0]
+    n = nt.nodes.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value, n.inputs["Detail"].default_value, n.inputs["Roughness"].default_value = scale, detail, rough
+    nt.links.new(vec, n.inputs[0])
+    return n.outputs["Fac"]
+
+
+def _mul(nt, a, b, fac=1.0, mode="MULTIPLY"):
+    m = nt.nodes.new("ShaderNodeMix"); m.data_type = "RGBA"; m.blend_type = mode
+    m.inputs["Factor"].default_value = fac
+    nt.links.new(a, m.inputs[6]); nt.links.new(b, m.inputs[7])
+    return m.outputs[2]
+
+
+def _bump(nt, b, layers):
+    """Stacked bumps: [(height, strength, distance)], coarse to fine."""
+    prev = None
+    for h, s, d in layers:
+        n = nt.nodes.new("ShaderNodeBump"); n.inputs["Strength"].default_value, n.inputs["Distance"].default_value = s, d
+        nt.links.new(h, n.inputs["Height"])
+        if prev:
+            nt.links.new(prev, n.inputs["Normal"])
+        prev = n.outputs["Normal"]
+    nt.links.new(prev, b.inputs["Normal"])
+
+
 def mat_bamboo(tone="#C9A063"):
-    """Dry bamboo: warm straw with fine lengthwise streaks, darker node rings, a soft waxy sheen."""
+    """Seasoned bamboo: straw to brown, long dark grain, weather stains, node rings with a pale and a dark lip."""
     m, nt, b = _mat("bamboo")
     N, L = nt.nodes, nt.links
-    tc = N.new("ShaderNodeTexCoord")
-    sep = N.new("ShaderNodeSeparateXYZ")
-    L.new(tc.outputs["Object"], sep.inputs[0])
-    # node rings every ~9 cm along the pole's own axis (object z)
+    tc = N.new("ShaderNodeTexCoord").outputs["Object"]
+    sep = N.new("ShaderNodeSeparateXYZ"); L.new(tc, sep.inputs[0])
     ring = N.new("ShaderNodeMath"); ring.operation = "MULTIPLY"; ring.inputs[1].default_value = 1 / .09
     L.new(sep.outputs["Z"], ring.inputs[0])
-    fr = N.new("ShaderNodeMath"); fr.operation = "FRACT"
-    L.new(ring.outputs[0], fr.inputs[0])
-    ramp = N.new("ShaderNodeValToRGB")
-    cr = ramp.color_ramp
-    cr.elements[0].position, cr.elements[0].color = .0, (1, 1, 1, 1)
-    cr.elements[1].position, cr.elements[1].color = .93, (1, 1, 1, 1)
-    e = cr.elements.new(.965); e.color = (.42, .3, .18, 1)
-    e = cr.elements.new(.99); e.color = (1.05, 1.0, .9, 1)
-    L.new(fr.outputs[0], ramp.inputs[0])
-    # lengthwise streaks
-    mp = N.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (60, 60, 1.5)
-    L.new(tc.outputs["Object"], mp.inputs[0])
-    nz = N.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 3; nz.inputs["Detail"].default_value = 6
-    L.new(mp.outputs[0], nz.inputs[0])
-    st = N.new("ShaderNodeValToRGB")
-    st.color_ramp.elements[0].color = hexrgb("#A47E45")
-    st.color_ramp.elements[1].color = hexrgb(tone)
-    L.new(nz.outputs["Fac"], st.inputs[0])
-    mix = N.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"; mix.inputs["Factor"].default_value = 1
-    L.new(st.outputs["Color"], mix.inputs[6]); L.new(ramp.outputs["Color"], mix.inputs[7])
-    L.new(mix.outputs[2], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = .48
-    b.inputs["Coat Weight"].default_value = .25
-    b.inputs["Coat Roughness"].default_value = .35
-    bump = N.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = .25; bump.inputs["Distance"].default_value = .002
-    L.new(nz.outputs["Fac"], bump.inputs["Height"])
-    L.new(bump.outputs["Normal"], b.inputs["Normal"])
+    fr = N.new("ShaderNodeMath"); fr.operation = "FRACT"; L.new(ring.outputs[0], fr.inputs[0])
+    node = _ramp(nt, fr.outputs[0], [(0, "#FFFFFF"), (.05, "#D8C8A4"), (.1, "#FFFFFF"), (.88, "#F2E8D4"), (.945, "#6A4A26"), (.965, "#3E2812"), (.985, "#FFF8E6"), (1, "#FFFFFF")])
+    grain = _noise(nt, tc, 3, 9, .62, (95, 95, 1.6))
+    fine = _noise(nt, tc, 3, 6, .7, (260, 260, 5))
+    stain = _noise(nt, tc, 9, 6, .6)
+    col = _ramp(nt, grain, [(.3, "#6E4C22"), (.46, "#A67C3E"), (.62, tone), (.78, "#E2C084")])
+    col = _mul(nt, col, _ramp(nt, stain, [(.32, "#8C6A44"), (.5, "#F4ECDC"), (1, "#FFFFFF")]), .8)
+    col = _mul(nt, col, _ramp(nt, fine, [(.35, "#B49A74"), (.6, "#FFFFFF")]), .7)
+    L.new(_mul(nt, col, node), b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = .46
+    b.inputs["Coat Weight"].default_value, b.inputs["Coat Roughness"].default_value = .22, .3
+    lip = _ramp(nt, fr.outputs[0], [(0, "#808080"), (.93, "#808080"), (.955, "#101010"), (.98, "#FFFFFF"), (1, "#808080")])
+    _bump(nt, b, [(lip, .7, .003), (grain, .5, .0016), (fine, .4, .0006)])
     return m
 
 
 def mat_brass():
+    """Hand-beaten brass: small hammer dents, a brown patina in the low places, polished on the high ones."""
     m, nt, b = _mat("brass")
-    b.inputs["Base Color"].default_value = hexrgb("#D9A653")
+    tc = nt.nodes.new("ShaderNodeTexCoord").outputs["Object"]
+    vo = nt.nodes.new("ShaderNodeTexVoronoi"); vo.feature = "SMOOTH_F1"; vo.inputs["Scale"].default_value = 75
+    nt.links.new(tc, vo.inputs["Vector"])
+    pat = _noise(nt, tc, 26, 7, .65)
+    fine = _noise(nt, tc, 190, 4, .6)
+    nt.links.new(_ramp(nt, pat, [(.3, "#7E5320"), (.47, "#C48E3C"), (.62, "#E3B25C"), (.8, "#F0C878")]), b.inputs["Base Color"])
     b.inputs["Metallic"].default_value = 1.0
-    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 40
-    rr = nt.nodes.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = .18; rr.inputs["To Max"].default_value = .32
-    nt.links.new(nz.outputs["Fac"], rr.inputs["Value"])
-    nt.links.new(rr.outputs["Result"], b.inputs["Roughness"])
+    rr = nt.nodes.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value, rr.inputs["To Max"].default_value = .42, .16
+    nt.links.new(pat, rr.inputs["Value"]); nt.links.new(rr.outputs["Result"], b.inputs["Roughness"])
+    _bump(nt, b, [(vo.outputs["Distance"], .55, .0022), (fine, .16, .0004)])
     return m
 
 
 def mat_succulent():
-    """Sijou stems: a waxy mottled green, paler streaks running up the ribs, a soft bloom on the surface."""
+    """Sijou stems: deep mottled green, grey-brown corky patches, pale streaks up the ribs, a rough waxy skin."""
     m, nt, b = _mat("sijou")
     N, L = nt.nodes, nt.links
-    tc = N.new("ShaderNodeTexCoord")
-    mp = N.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (40, 40, 4)
-    L.new(tc.outputs["Object"], mp.inputs[0])
-    nz = N.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 2.5; nz.inputs["Detail"].default_value = 8
-    L.new(mp.outputs[0], nz.inputs[0])
-    ramp = N.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = hexrgb("#2E5E1C")
-    ramp.color_ramp.elements[1].color = hexrgb("#6E9E3E")
-    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = .35, .7
-    L.new(nz.outputs["Fac"], ramp.inputs[0])
-    L.new(ramp.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = .5
-    b.inputs["Coat Weight"].default_value = .3
-    b.inputs["Coat Roughness"].default_value = .45
-    b.inputs["Subsurface Weight"].default_value = .06
+    tc = N.new("ShaderNodeTexCoord").outputs["Object"]
+    streak = _noise(nt, tc, 2.5, 9, .62, (60, 60, 4))
+    blot = _noise(nt, tc, 16, 8, .62)
+    cork = _noise(nt, tc, 42, 8, .7, (1, 1, .55))
+    vo = N.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 120; L.new(tc, vo.inputs["Vector"])
+    ramp = N.new("ShaderNodeValToRGB")                       # the first ramp: banana() re-tints it for its stem
+    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = hexrgb("#1E4A14"), hexrgb("#6C9A3A")
+    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = .34, .7
+    L.new(streak, ramp.inputs[0])
+    col = _mul(nt, ramp.outputs["Color"], _ramp(nt, blot, [(.3, "#6E8450"), (.52, "#FFFFFF"), (.8, "#FFF6C8")]), .8)
+    ck = N.new("ShaderNodeMix"); ck.data_type = "RGBA"
+    cf = N.new("ShaderNodeMapRange"); cf.inputs["From Min"].default_value, cf.inputs["From Max"].default_value = .6, .7
+    cf.inputs["To Max"].default_value = .75
+    L.new(cork, cf.inputs["Value"]); L.new(cf.outputs["Result"], ck.inputs["Factor"])
+    L.new(col, ck.inputs[6]); ck.inputs[7].default_value = hexrgb("#8C8258")
+    dots = _ramp(nt, vo.outputs["Distance"], [(0, "#F4F8C8"), (.16, "#D8E0A8"), (.26, "#FFFFFF"), (1, "#FFFFFF")])
+    L.new(_mul(nt, ck.outputs[2], dots, .55), b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = .56
+    b.inputs["Coat Weight"].default_value, b.inputs["Coat Roughness"].default_value = .18, .4
+    b.inputs["Subsurface Weight"].default_value = .05
     b.inputs["Subsurface Radius"].default_value = (.004, .008, .003)
-    bump = N.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = .3; bump.inputs["Distance"].default_value = .001
-    L.new(nz.outputs["Fac"], bump.inputs["Height"]); L.new(bump.outputs["Normal"], b.inputs["Normal"])
+    _bump(nt, b, [(blot, .5, .004), (streak, .55, .0022), (cork, .45, .0014), (vo.outputs["Distance"], .3, .0008)])
+    return m
+
+
+def mat_earth():
+    """Turned soil: dark crumbs, damp and dry."""
+    m, nt, b = _mat("soil")
+    tc = nt.nodes.new("ShaderNodeTexCoord").outputs["Object"]
+    a, c = _noise(nt, tc, 34, 9, .7), _noise(nt, tc, 130, 5, .7)
+    nt.links.new(_ramp(nt, a, [(.3, "#23150C"), (.55, "#4E3420"), (.75, "#7A5836")]), b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = .95
+    _bump(nt, b, [(a, 1, .012), (c, .8, .004)])
+    return m
+
+
+def leaf_texture(w=512, h=192, seed=0, light="#5E9A2E", dark="#1F5218", pairs=9):
+    """A garden leaf, u along, v across: pale midrib, side veins curving to the tip, the green deepening between
+    them, flecks, and a dry edge. Returns (colour rgba, height rgba)."""
+    rng = np.random.default_rng(seed)
+    from_hex = lambda q: np.array([int(q[i:i + 2], 16) for i in (1, 3, 5)]) / 255     # noqa: E731
+    Y, X = np.mgrid[0:h, 0:w]
+    u, v = X / (w - 1), (Y / (h - 1)) * 2 - 1
+    av = np.abs(v)
+    ph = (u - av ** 1.35 * .17) * pairs
+    d = np.abs((ph % 1) - .5) * 2                                     # 1 on a vein, 0 between
+    vein = np.clip((d - .86) / .14, 0, 1) * (1 - .55 * av)
+    mid = np.exp(-(v / .05) ** 2)
+
+    def cloudy(cells):
+        g = rng.random((cells[0] + 2, cells[1] + 2))
+        yy, xx = Y / h * cells[0], X / w * cells[1]
+        y0, x0 = yy.astype(int), xx.astype(int)
+        fy, fx = yy - y0, xx - x0
+        fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+        return (g[y0, x0] * (1 - fy) + g[y0 + 1, x0] * fy) * (1 - fx) + (g[y0, x0 + 1] * (1 - fy) + g[y0 + 1, x0 + 1] * fy) * fx
+    cloud = .5 * cloudy((4, 9)) + .3 * cloudy((11, 26)) + .2 * cloudy((34, 90))
+    k = np.clip(.62 * cloud + .5 * (1 - d) ** 1.5 * .6 + .18 * av, 0, 1)[..., None]
+    col = from_hex(light) * (1 - k) + from_hex(dark) * k
+    col = col * (1 - .6 * vein[..., None]) + from_hex("#B6CE72") * .6 * vein[..., None]
+    col = col * (1 - .85 * mid[..., None]) + from_hex("#D3DE94") * .85 * mid[..., None]
+    dry = (np.clip((av - .8 - .25 * cloudy((3, 14))) / .12, 0, 1) * .8 + np.clip((cloudy((40, 110)) - .93) / .05, 0, 1) * .5)[..., None]
+    col = col * (1 - np.clip(dry, 0, 1)) + from_hex("#8A6A2C") * np.clip(dry, 0, 1)
+    hgt = .45 + .3 * mid + .28 * vein + .16 * (cloudy((34, 90)) - .5) - .12 * d * (d < .86)
+    one = np.ones((h, w))
+    return np.dstack([np.clip(col, 0, 1), one]), np.dstack([np.repeat(np.clip(hgt, 0, 1)[..., None], 3, 2), one])
+
+
+def mat_leaf(name, seed=0, rough=.42, bump=.0016, **kw):
+    """leaf_texture as a material: raised veins, a soft shine, light coming through."""
+    c, hg = leaf_texture(seed=seed, **kw)
+    m = mat_leaf_tex(name, c, sss=.12, rough=rough)
+    nt = m.node_tree
+    im = image_from_array(name + "-h", hg); im.colorspace_settings.name = "Non-Color"
+    n = nt.nodes.new("ShaderNodeTexImage"); n.image = im; n.interpolation = "Cubic"
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Coat Weight"].default_value, b.inputs["Coat Roughness"].default_value = .25, .35
+    _bump(nt, b, [(n.outputs["Color"], .8, bump)])
     return m
 
 
@@ -301,6 +393,21 @@ def dokhona_texture(w=2048, h=384, ground="#EE8A1E", border="#0F7A4A", thread="#
         gx = ((X + 30 * (((Y - 120) // 60) % 2)) % 60) - 30
         bm = (np.abs(gx) + np.abs(gy) <= 5) & (Y > 100) & (Y < h - 100)
         col[bm] = c(buti); hgt[bm] += .7
+    # handloom: no two threads quite alike, thicker stretches, dye a little uneven
+    r = np.random.default_rng(w + h + int(c(ground)[0] * 999))
+    warp = np.convolve(r.normal(0, 1, h + 4), np.ones(3) / 3, "same")[2:-2]
+    weft = np.convolve(r.normal(0, 1, w + 4), np.ones(3) / 3, "same")[2:-2]
+    sl = np.zeros((h, w))
+    for ax, n in ((1, 170), (0, 260)):
+        for _ in range(n):
+            y0, x0, ln = r.integers(0, h), r.integers(0, w), r.integers(30, 160)
+            if ax == 1:
+                sl[y0:y0 + 2, x0:x0 + ln] += r.uniform(-1, 1)
+            else:
+                sl[y0:y0 + ln // 2, x0:x0 + 2] += r.uniform(-1, 1)
+    th = .13 * warp[:, None] + .11 * weft[None] + .13 * sl + .07 * np.sign(np.sin(X * np.pi / 2) * np.sin(Y * np.pi / 2))
+    col = np.clip(col * (1 + th)[..., None], 0, 1)
+    hgt = hgt + .9 * (.13 * warp[:, None] + .11 * weft[None] + .13 * sl)
     rgba = np.dstack([col, np.ones((h, w))])
     hrgba = np.dstack([np.repeat(np.clip(hgt / 2, 0, 1)[..., None], 3, 2), np.ones((h, w))])
     return rgba, hrgba
@@ -310,16 +417,14 @@ def aronai_texture(L_mm, W_mm, ppm=6.0, seed=0, u0=0.0, u1=1.0):
     """One whole handloom aronai, thread by thread, mapped over the cloth: u along its length (0..1, one
     end to the other), v across its width. u0..u1 picks the part of the cloth this texture covers
     (e.g. .5..1 for a hanging end).
-    - plain-weave body in deep red: warp and weft threads of slightly different reds, slubs
-    - the real aronai plan in gold extra-weft (raised floats): diamond chain at the outer edges, tall
-      fern-hatched hajw sawtooth on both edges, a double rule, a column of peacock-eye medallions with
-      paired small diamonds between, and plain striped ends for the fringe
+    - plain-weave green body: warp and weft threads of slightly different greens, slubs
+    - the couple's own design in yellow extra-weft (aronai_design.py), and plain ends with fine stripes
     Returns (colour, height, thread-mask) as H x W x 4 float arrays (row 0 = v 1)."""
     r = np.random.default_rng(seed)
     w = int(round((u1 - u0) * L_mm * ppm))
     h = int(round(W_mm * ppm))
     col_ = lambda hx: np.array([int(hx[i:i + 2], 16) for i in (1, 3, 5)]) / 255     # noqa: E731
-    RED, RED2, YEL, GRN, DARK = col_("#A3121B"), col_("#B81C22"), col_("#E8B62A"), col_("#1D6B3A"), col_("#2A0E0C")
+    RED, RED2, YEL, EYE = col_("#064B25"), col_("#08572C"), col_("#C99A06"), col_("#8E2014")   # deeper than AD's: the studio light lifts them
     X = np.arange(w)[None, :] / ppm + u0 * L_mm           # mm along the length (from end A)
     Y = np.arange(h)[:, None] / ppm                       # mm across
     X = np.broadcast_to(X, (h, w)); Y = np.broadcast_to(Y, (h, w))
@@ -350,71 +455,12 @@ def aronai_texture(L_mm, W_mm, ppm=6.0, seed=0, u0=0.0, u1=1.0):
         hgt = np.where(m, hgt + lift, hgt)
         mask = np.where(m, 1.0, mask)
 
-    # The real anatomy (references/bodo-research.md, "Anatomy of an aronai"), every motif snapped to the
-    # weave's grid so its edges step like woven ones; one contrast thread (gold) on the red ground:
-    #   outer edge: a chain of small diamonds | hajw agor: tall sawtooth triangles on both edges pointing
-    #   in, filled with fern-like hatching | a thin double rule | centre column: peacock-eye medallions of
-    #   dot rings and tiny diamonds round a flower, small paired motifs between | ends: plain ground with
-    #   fine stripes, then the fringe (the borders and column stop before the ends)
-    c = max(pitch * 2, W_mm * .011)                       # motif cell (a few threads)
-    qX = (np.floor(X / c) + .5) * c                       # snapped to the cell grid
-    qY = (np.floor(Y / c) + .5) * c
     e = np.minimum(X, L_mm - X)                           # mm from the nearer end
-    body = e > W_mm * .62
-    # ends: plain heading, then fine stripes across the cloth
-    stripe = (e > W_mm * .1) & (e < W_mm * .5) & (((e - W_mm * .1) % (W_mm * .055)) < W_mm * .013)
-    paint(stripe, YEL, .3)
-    paint((e > W_mm * .56) & (e < W_mm * .58), YEL, .3)
-    for edge in (0, 1):
-        d = qY if edge == 0 else W_mm - qY                # distance in from this long edge
-        dr = Y if edge == 0 else W_mm - Y
-        paint(body & (dr < W_mm * .022), DARK, .15, False)            # selvedge
-        # the outer chain of small diamonds
-        per = W_mm * .05
-        cx = (qX % per) - per / 2
-        cy = d - W_mm * .048
-        dm = np.abs(cx) + np.abs(cy)
-        paint(body & (dm <= W_mm * .022) & (dm >= W_mm * .01), YEL, .4)
-        paint(body & (dr > W_mm * .078) & (dr < W_mm * .088), YEL, .3)  # rule under the chain
-        # hajw agor: tall triangles, base at the rule, apex well into the cloth, hatched like fern fronds
-        base, top = W_mm * .095, W_mm * .3
-        per = W_mm * .15
-        tx = (qX % per) - per / 2
-        hgt_ = (d - base) / (top - base)                  # 0 at the base, 1 at the apex
-        half = per * .48 * (1 - hgt_)
-        inside = body & (hgt_ >= 0) & (hgt_ <= 1) & (np.abs(tx) <= half)
-        outline = inside & (np.abs(tx) >= half - c * 1.1)
-        spine = inside & (np.abs(tx) < c * .6)
-        frond = inside & ((((np.abs(tx) + (d - base) * .7) / (c * 2.2)) % 1) < .42)
-        paint(outline | spine | frond, YEL, .45)
-        # the thin double rule inside the hajw
-        paint(body & (dr > W_mm * .315) & (dr < W_mm * .325), YEL, .3)
-        paint(body & (dr > W_mm * .34) & (dr < W_mm * .35), YEL, .3)
-    # centre column: medallions, alternating with small paired motifs
-    P = W_mm * .5
-    k = np.floor((X - W_mm * .62) / P)
-    mx = ((X - W_mm * .62) % P) - P / 2
-    mqx = ((qX - W_mm * .62) % P) - P / 2
-    my = qY - W_mm / 2
-    col_ok = body & (e > W_mm * .9)
-    Rm = W_mm * .135
-    rr = np.sqrt(mqx ** 2 + my ** 2)
-    ang = np.arctan2(my, mqx)
-    med = col_ok & (k % 2 == 0)
-    # outer ring of dots, a solid ring, a ring of tiny diamonds, the flower at the centre
-    dots = med & (np.abs(rr - Rm) < c * .8) & (((ang / (2 * np.pi) * 22) % 1) < .45)
-    ring = med & (np.abs(rr - Rm * .78) < c * .55)
-    tiny = med & (np.abs(rr - Rm * .55) < c * .9) & (((ang / (2 * np.pi) * 12) % 1) < .3)
-    petal = med & (rr < Rm * .36) & (np.abs(np.cos(4 * ang)) * Rm * .36 > rr * .9)
-    eye = med & (rr < c * 1.1)
-    paint(dots | ring | tiny | petal | eye, YEL, .5)
-    # between medallions: a pair of small stepped diamonds side by side (birds' place in the real ones)
-    pair = col_ok & (k % 2 == 1)
-    for sgn in (-1, 1):
-        dd = np.abs(mqx) + np.abs(my - sgn * W_mm * .07)
-        paint(pair & (dd <= W_mm * .05) & (dd >= W_mm * .028), YEL, .45)
-        paint(pair & (dd <= c * .8), YEL, .4)
-    del mx
+    body = e > W_mm * .5
+    paint((e > W_mm * .1) & (e < W_mm * .42) & (((e - W_mm * .1) % (W_mm * .064)) < W_mm * .02), YEL, .3)
+    yel, red = AD.motif(X / W_mm, Y / W_mm)
+    paint(body & yel, YEL, .45)
+    paint(body & red, EYE, .45)
     col = np.clip(col, 0, 1)
     to4 = lambda a: np.dstack([a, np.ones((h, w))])       # noqa: E731
     g = np.clip(hgt / 1.4, 0, 1)
@@ -443,9 +489,9 @@ def mat_aronai(name, L_mm, W_mm, **kw):
     L.new(t["msk"].outputs["Color"], rr.inputs["Value"]); L.new(rr.outputs["Result"], b.inputs["Roughness"])
     bump = N.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = .55; bump.inputs["Distance"].default_value = .0004
     L.new(t["hgt"].outputs["Color"], bump.inputs["Height"]); L.new(bump.outputs["Normal"], b.inputs["Normal"])
-    b.inputs["Sheen Weight"].default_value = .5
+    b.inputs["Sheen Weight"].default_value = .18
     b.inputs["Sheen Roughness"].default_value = .45
-    b.inputs["Sheen Tint"].default_value = hexrgb("#FF9C84")
+    b.inputs["Sheen Tint"].default_value = hexrgb("#D8E8A0")
     b.inputs["Subsurface Weight"].default_value = .1
     b.inputs["Subsurface Radius"].default_value = (.003, .001, .0008)
     return m
@@ -464,7 +510,7 @@ def mat_cloth(name="dokhona", **kw):
     uv = N.new("ShaderNodeUVMap"); uv.uv_map = "UVMap"
     L.new(uv.outputs[0], t.inputs[0]); L.new(uv.outputs[0], th.inputs[0])
     L.new(t.outputs["Color"], b.inputs["Base Color"])
-    bump = N.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = .35; bump.inputs["Distance"].default_value = .0006
+    bump = N.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = .75; bump.inputs["Distance"].default_value = .0006
     L.new(th.outputs["Color"], bump.inputs["Height"]); L.new(bump.outputs["Normal"], b.inputs["Normal"])
     b.inputs["Roughness"].default_value = .62
     b.inputs["Sheen Weight"].default_value = .6
@@ -532,7 +578,14 @@ def banana_leaf_texture(w=1024, h=256, seed=0):
     v = (Y / (h - 1)) * 2 - 1
     u = X / (w - 1)
     base = np.array([.25, .47, .13]) * (1 - .45 * np.abs(v))[..., None] + np.array([.1, .24, .06]) * (.45 * np.abs(v))[..., None]
-    veins = .13 * np.cos((X - np.abs(v) * 90) * 2 * np.pi / 5) + .05 * np.cos((X - np.abs(v) * 90) * 2 * np.pi / 23)
+    veins = .2 * np.cos((X - np.abs(v) * 90) * 2 * np.pi / 5) + .11 * np.cos((X - np.abs(v) * 90) * 2 * np.pi / 23)
+    small = rng.random((14, 40)); big = rng.random((5, 12))
+    grow = lambda g: np.array([np.interp(np.linspace(0, g.shape[1] - 1, w), range(g.shape[1]), row) for row in                    # noqa: E731
+                               np.array([np.interp(np.linspace(0, g.shape[0] - 1, h), range(g.shape[0]), cc) for cc in g.T]).T])
+    patch = .6 * grow(big) + .4 * grow(small)
+    base = base * (.72 + .56 * patch)[..., None]
+    yel = np.clip((patch - .66) / .2, 0, 1)[..., None] * .5
+    base = base * (1 - yel) + np.array([.46, .55, .15]) * yel
     col = base * (1 + veins)[..., None]
     mid = np.exp(-(v / .03) ** 2)
     col = col * (1 - mid[..., None]) + np.array([.68, .76, .42]) * mid[..., None]
@@ -545,7 +598,10 @@ def banana_leaf_texture(w=1024, h=256, seed=0):
         along = (X - x0) + (np.abs(v) - 1) * 90 * -1
         cut = (np.abs(along) < rng.uniform(1.2, 2.6)) & (np.sign(v) == side) & (np.abs(v) > 1 - depth)
         alpha[cut] = 0
-    edge_brown = np.clip((np.abs(v) - .9) / .1, 0, 1) * .5
+    near = alpha.copy()
+    for s_ in range(1, 6):
+        near = np.minimum(near, np.minimum(np.roll(alpha, s_, 1), np.roll(alpha, -s_, 1)))
+    edge_brown = np.maximum(np.clip((np.abs(v) - .88 + .1 * patch) / .1, 0, 1) * .75, (near < .5) * .7)
     col = col * (1 - edge_brown[..., None]) + np.array([.45, .36, .15]) * edge_brown[..., None]
     return np.dstack([np.clip(col, 0, 1), alpha])
 
@@ -561,6 +617,8 @@ def mat_leaf_tex(name, rgba, sss=.2, rough=.5):
     b.inputs["Subsurface Weight"].default_value = sss
     b.inputs["Subsurface Radius"].default_value = (.002, .006, .001)
     b.inputs["Sheen Weight"].default_value = .25
+    bn = N.new("ShaderNodeBump"); bn.inputs["Strength"].default_value, bn.inputs["Distance"].default_value = .55, .004
+    L.new(t.outputs["Color"], bn.inputs["Height"]); L.new(bn.outputs["Normal"], b.inputs["Normal"])
     m.surface_render_method = "DITHERED"
     return m
 
