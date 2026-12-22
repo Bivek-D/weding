@@ -7,9 +7,17 @@ import "./globals.css";
 const serif = localFont({ src: "../fonts/CormorantGaramond-VF.ttf", variable: "--font-serif", weight: "300 700" });
 const caps = localFont({ src: "../fonts/Cinzel-VF.ttf", variable: "--font-caps", weight: "400 900" });
 
+const title = `${couple.groom.name} & ${couple.bride.name} · Haba`;
+const description = `${couple.groom.full} and ${couple.bride.full} invite you to their wedding, ${couple.dateLabel}, ${couple.place}.`;
+
+// The picture shown with a shared link is opengraph-image.jpg beside this file (made by design/link_image.py).
+// It needs the site's full address: Vercel gives it by itself, any other host needs SITE_URL.
 export const metadata: Metadata = {
-  title: `${couple.groom.name} & ${couple.bride.name} · Haba`,
-  description: `${couple.groom.full} and ${couple.bride.full} invite you to their wedding, ${couple.dateLabel}, ${couple.place}.`,
+  metadataBase: process.env.SITE_URL ? new URL(process.env.SITE_URL) : undefined,
+  title,
+  description,
+  openGraph: { type: "website", title, description, siteName: title },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export const viewport: Viewport = {
