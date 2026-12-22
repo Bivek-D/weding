@@ -9,10 +9,10 @@
 .clip { overflow: hidden; }
 
 /* ---------------------------------------------------------------- raised embroidery placement */
-.welcome { padding-top: 244px !important; padding-left: 54px; padding-right: 54px; overflow: hidden; }
+.welcome { padding-top: 244px !important; padding-left: 54px; padding-right: 54px; overflow: hidden; overflow: clip; }
 .welcome :global(.stack) > :first-child { margin: 0 -40px; }   /* the peacocks may use the full width */
 .garland { position: absolute !important; top: -4px; left: 0; z-index: 2; }
-.withVines { overflow: hidden; padding-left: 54px; padding-right: 54px; }
+.withVines { overflow: hidden; overflow: clip; padding-left: 54px; padding-right: 54px; }
 .vine { position: absolute !important; top: 40px; z-index: 2; }
 .vineL { left: 12px; }
 .vineR { right: 12px; }
@@ -86,6 +86,11 @@
 .travel { width: 100%; padding: 30px 28px 28px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .travelText { font-size: 17px; line-height: 1.55; color: var(--ink-soft); text-wrap: balance; }
 
+.contact { width: 100%; text-align: center; padding: 12px 0 8px; }
+.contact + .contact { border-top: 1px solid var(--hair); padding-top: 18px; }
+.contactName { font-size: 23px; line-height: 1.2; color: var(--maroon); }
+.contact p + p { font-size: 16px; }
+
 /* marigolds along the ground close the page */
 .travelPage { padding-bottom: 0 !important; }
 .travelFlowers { display: block; width: calc(100% + 56px); max-width: none; height: auto; margin: 4px -28px 0; }
@@ -132,7 +137,7 @@
 .thanksArt { width: 180px; height: auto; }
 
 /* ---------------------------------------------------------------- footer */
-.footer { padding-top: 128px !important; padding-bottom: 150px !important; overflow: hidden; }
+.footer { padding-top: 128px !important; padding-bottom: 150px !important; overflow: hidden; overflow: clip; }
 .closing { position: absolute; top: 0; left: -1.28%; width: 100%; display: flex; filter: brightness(1.32) saturate(1.12) drop-shadow(3px 7px 5px rgb(60 30 10 / .28)); }
 .closing img { width: 52.56%; flex: none; }
 .closing img + img { margin-left: -2.56%; }

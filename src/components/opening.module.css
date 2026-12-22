@@ -217,9 +217,11 @@
 .tap:focus-visible { outline: 3px solid var(--yellow); outline-offset: -6px; }
 .hint {
   position: absolute; left: 50%; bottom: max(14px, 2.2%); transform: translateX(-50%); white-space: nowrap;
-  font-size: 10px; padding: 10px 22px; border-radius: 999px;
-  color: var(--ink); background: rgb(252 248 240 / .95); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 16px rgb(0 0 0 / .22);
+  font-size: 11px; font-weight: 600; padding: 10px 22px; border-radius: 999px;
+  /* almost clear glass: the cloth shows through, and the shadow round the words keeps them readable */
+  color: #fff8ea; background: rgb(48 16 12 / .08); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px);
+  text-shadow: 0 0 2px rgb(30 8 5 / .95), 0 1px 5px rgb(30 8 5 / .9), 0 0 12px rgb(30 8 5 / .6); box-shadow: inset 0 0 0 1px rgb(255 240 205 / .4);
   animation: pulse 2.4s ease-in-out infinite;
 }
 .tap[aria-busy="true"] .hint { animation: none; opacity: .75; }
-@keyframes pulse { 50% { opacity: .78; } }
+@keyframes pulse { 50% { opacity: .9; } }

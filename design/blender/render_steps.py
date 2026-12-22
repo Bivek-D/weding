@@ -2,7 +2,7 @@
 No floor shadow: the page lifts them off the paper itself (Raised), like the other beads.
 
 Run:  blender.cmd -b -P render_steps.py -- arrive haba meal reception dinner
-  step-arrive     guests arrive: a cup of tea on a folded aronai
+  step-arrive     guests arrive: a cup of tea
   step-haba       Hathasuni Haba: the sijou in its round bamboo fence (the Bathou)
   step-meal       first meal: rice and a green chilli on a piece of banana leaf
   step-reception  reception: the kham drum
@@ -38,10 +38,9 @@ def cm(profile, k=1.0):
 
 def arrive():
     S.reset(256)
-    RO.fold_stack(40, 26, 3.2, 2, S.mat_woven("band-aronai", "#D8E8A0"), origin=(0, 0, 0), yaw=-.3, uv="wrap", tex_w=40 * 2.9, name="ar")
-    china = S.mat_plain("china", "#F6F0E4", rough=.22, subsurface=.04)
+    china = S.mat_plain("china", "#EADFCB", rough=.22, subsurface=.04)
     gold = S.mat_plain("rim", "#D9A84A", rough=.3, metallic=.9)
-    y0, K = 7.0, 1.45
+    y0, K = 0.0, 1.45
     sau = S.lathe("saucer", cm([(0, 0), (5, 0), (7.6, .9), (8.2, 1.4), (7.8, 1.5), (5, .7), (0, .6)], K), china, seg=64)
     sau.location = P(1, y0, 2)
     cup = S.lathe("cup", cm([(0, .6), (2.8, .6), (3.4, 1.3), (4.4, 4.2), (4.8, 6.6), (4.5, 6.7), (4.1, 4.4), (3.0, 1.6), (0, 1.5)], K), china, seg=64)
@@ -50,10 +49,12 @@ def arrive():
     tea.location = P(1, y0, 2)
     S.tube("cup-rim", [P(1 + 4.65 * K * math.cos(a), y0 + 6.65 * K, 2 + 4.65 * K * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 65)],
            [.0011 * K] * 65, gold, sides=8, cap=False)
+    S.tube("saucer-rim", [P(1 + 8.15 * K * math.cos(a), y0 + 1.45 * K, 2 + 8.15 * K * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 97)],
+           [.0013 * K] * 97, gold, sides=8, cap=False)
     # the handle, on the right
-    S.tube("handle", [P(1 + x * K, y0 + y * K, 2) for x, y in ((4.4, 5.4), (6.6, 5.2), (7.2, 3.6), (6.0, 2.4), (4.0, 2.4))],
-           [.0055 * K] * 5, china, sides=12)
-    shot("step-arrive", (0, 8, 0), (0, 62, 96))
+    S.tube("handle", [P(1 + x * K, y0 + y * K, 2) for x, y in [(4.1 + 2.9 * math.sin(a), 3.9 + 1.7 * math.cos(a)) for a in np.linspace(0, math.pi, 25)]],
+           [.005 * K] * 25, china, sides=12)
+    shot("step-arrive", (1.5, 4, 2), (1.5, 44, 70), energy=95)
 
 
 def haba():

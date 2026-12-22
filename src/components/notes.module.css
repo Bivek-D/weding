@@ -15,3 +15,28 @@
 .from :global(.caps) { font-size: 9px; letter-spacing: .2em; flex: none; }
 .text { font-size: 17px; line-height: 1.5; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 @keyframes laid { from { opacity: 0; transform: translateY(-10px); } }
+
+/* a heart for a note: an outline until given, then maroon, with a few marigold petals */
+.note:has(.heart) { padding-bottom: 4px; }
+.heart {
+  display: flex; align-items: center; gap: 6px; margin: 0 -10px 0 auto; padding: 0 10px; min-width: 44px; min-height: 44px;
+  justify-content: flex-end; color: var(--maroon); cursor: pointer; background: none; border: 0; -webkit-tap-highlight-color: transparent;
+}
+.heart:focus-visible { outline: 1px solid var(--gold); outline-offset: -4px; }
+.count { font-size: 16px; font-variant-numeric: lining-nums tabular-nums; }
+.mark { position: relative; width: 22px; height: 22px; }
+.mark svg { display: block; width: 100%; height: 100%; fill: transparent; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; transition: fill .25s; }
+.heart[data-on="true"] svg { fill: currentColor; animation: beat .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes beat { 0% { transform: scale(.6); } 55% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.petals i {
+  --a: 0deg; position: absolute; left: 50%; top: 50%; width: 5px; height: 9px; margin: -4.5px 0 0 -2.5px; border-radius: 60% 60% 50% 50%;
+  background: var(--marigold); pointer-events: none; opacity: 0; animation: petal .85s ease-out;
+}
+.petals i:nth-child(odd) { background: var(--yellow); }
+.petals i:nth-child(1) { --a: -75deg; } .petals i:nth-child(2) { --a: -48deg; } .petals i:nth-child(3) { --a: -22deg; } .petals i:nth-child(4) { --a: 4deg; }
+.petals i:nth-child(5) { --a: 30deg; } .petals i:nth-child(6) { --a: 56deg; } .petals i:nth-child(7) { --a: 82deg; }
+@keyframes petal {
+  from { opacity: 1; transform: rotate(var(--a)) translateY(-8px) scale(.6); }
+  to { opacity: 0; transform: rotate(var(--a)) translateY(-30px) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .heart[data-on="true"] svg, .petals i { animation: none; } }

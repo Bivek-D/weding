@@ -32,7 +32,7 @@ SHADOW_FADE = {"altar": (210, .7)}
 # floor shadows that should only pool round where the object stands (the catcher also darkens the whole
 # floor in a rectangle that ends in hard lines): keep them inside an ellipse round the contact point
 # (cx, cy, rx, ry as fractions of the image, strength)
-SHADOW_POOL = {"lamp": (.5, .88, .48, .14, .7), "lamps3": (.5, .86, .5, .2, .7), "bathou": (.5, .84, .5, .16, .6), "banana-l": (.5, 1.0, .3, .2, .8), "bush-l": (.5, 1.0, .45, .3, .8)}
+SHADOW_POOL = {"lamp": (.5, .88, .48, .14, .7), "lamps3": (.5, .86, .5, .2, .7), "bathou": (.5, .84, .5, .16, .6), "gramophone": (.52, .86, .52, .17, .7), "banana-l": (.5, 1.0, .3, .2, .8), "bush-l": (.5, 1.0, .45, .3, .8)}
 
 
 def _shadow_px(img):

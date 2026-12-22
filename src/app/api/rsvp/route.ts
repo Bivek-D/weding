@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import couple from "@/content/couple.json";
-import { addRsvp, listNotes, type Note } from "@/lib/store";
+import { addRsvp, heartNote, listNotes, type Note } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +20,10 @@ export async function GET() {
 
 /** A brake on spam. Generous, because guests on one mobile network can share an address. */
 const recent = new Map<string, number[]>();
-function tooMany(ip: string) {
+function tooMany(ip: string, most = 20) {
   const now = Date.now();
   const times = (recent.get(ip) ?? []).filter((t) => now - t < 600_000);
-  if (times.length >= 20) return true;
+  if (times.length >= most) return true;
   if (recent.size > 2000) recent.clear();
   recent.set(ip, [...times, now]);
   return false;
@@ -57,7 +57,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    await addRsvp(row);
+    const hearts = await addRsvp(row);
+    if (note) note.hearts = hearts;
     kept = null;
   } catch (e) {
     console.error("rsvp store failed", e);
@@ -80,4 +81,22 @@ export async function POST(req: Request) {
   }
 
   return NextResponse.json({ ok: true, note });
+}
+
+/** A heart on a note: { id: its created_at, on: true to give, false to take back }. */
+export async function PATCH(req: Request) {
+  const body = await req.json().catch(() => null);
+  const id = String(body?.id ?? "");
+  if (!/^\d{4}-\d\d-\d\dT[\d:.]+(Z|\+00:00)$/.test(id) || typeof body.on !== "boolean") return NextResponse.json({ error: "Please try again" }, { status: 400 });
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  if (tooMany(`heart ${ip}`, 100)) return NextResponse.json({ error: "Please wait a few minutes" }, { status: 429 });
+  try {
+    const hearts = await heartNote(id, body.on ? 1 : -1);
+    const note = kept?.notes.find((n) => n.created_at === id);
+    if (note) note.hearts = hearts;
+    return NextResponse.json({ hearts });
+  } catch (e) {
+    console.error("heart not saved", e);
+    return NextResponse.json({ error: "Please try again" }, { status: 502 });
+  }
 }

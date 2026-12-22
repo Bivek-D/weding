@@ -8,13 +8,34 @@ import Reveal from "./Reveal";
 import Raised from "./Raised";
 import Notes from "./Notes";
 import type { Note } from "@/lib/store";
-import { downloadIcs, mapUrl } from "@/lib/calendar";
+import { googleCalendarUrl, mapUrl } from "@/lib/calendar";
 import s from "./sections.module.css";
 
 const WHO = `${couple.groom.name} & ${couple.bride.name}`;
 
+/** An aronai band that weaves itself, thread by thread, the first time it is scrolled to. */
 export function Band({ tone = "scarlet" }: { tone?: "scarlet" | "emerald" | "navy" | "yellow" | "magenta" }) {
-  return <div className={`band band--${tone}`} data-band aria-hidden />;
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(root.current, { "--w": 0 }, {
+        "--w": 1, duration: 2.8, ease: "sine.inOut",
+        scrollTrigger: { trigger: root.current, start: "top 88%", once: true },
+      });
+    });
+    return () => ctx.revert();
+  }, []);
+  return <div ref={root} className={`band band--${tone}`} aria-hidden><div className="band-cloth" data-band /></div>;
+}
+
+/** Add to a calendar: Google Calendar, filled in, or on Apple devices their own calendar (see lib/calendar.ts). */
+function CalendarLink({ event, children }: { event: string; children: React.ReactNode }) {
+  const [apple, setApple] = useState(false);
+  useEffect(() => setApple(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)), []);
+  return apple
+    ? <a className="link" href={`/api/calendar?event=${event}`}>{children}</a>
+    : <a className="link" href={googleCalendarUrl(event)} target="_blank" rel="noopener noreferrer">{children}</a>;
 }
 
 /** A rendered object from Bodo life: it acts as the section's emblem and carries the depth. */
@@ -52,9 +73,9 @@ export function Welcome() {
         <Heading kicker="Haba · our wedding">Welcome</Heading>
         <Reveal as="p" className="lead" delay={0.1}>{couple.welcome}</Reveal>
         <Reveal className={s.folded} delay={0.1}>
-          <img src="/art/fold-aronai.webp" alt="Folded aronai, ready for the guests" />
+          <img src="/art/fold-aronai.webp" alt="Folded aronai" />
         </Reveal>
-        <Reveal as="p" className={`caps soft ${s.aside}`} delay={0.15}>Khulumbai · an aronai awaits you</Reveal>
+        <Reveal as="p" className={`caps soft ${s.aside}`} delay={0.15}>Khulumbai · we await you</Reveal>
       </div>
     </section>
   );
@@ -100,7 +121,7 @@ export function Countdown() {
         </div>
       </Reveal>
       <Reveal className={s.saveDate} delay={0.15}>
-        <button className="link" onClick={() => downloadIcs(couple.events, WHO)}>Save the date</button>
+        <CalendarLink event="day">Save the date</CalendarLink>
       </Reveal>
     </section>
   );
@@ -120,8 +141,8 @@ export function Events() {
           return (
             <Reveal className={`arch ${s.event}`} key={e.id} delay={i * 0.1}>
               <Raised src="arch-swag" width={210} lift={8} className={s.archSwag} />
-              <img className={s.eventArt} src={`/art/${e.id === "haba" ? "bathou" : "instruments"}.webp`} alt={e.id === "haba"
-                ? "The Bathou: a sijou plant in its bamboo fence, an aronai tied round it, lamps on either side" : "A kham drum, a siphung flute and jotha cymbals"} />
+              <img className={s.eventArt} src={`/art/${e.id === "haba" ? "bathou" : "gramophone"}.webp`} alt={e.id === "haba"
+                ? "The Bathou: a sijou plant in its bamboo fence, an aronai tied round it, lamps on either side" : "A gramophone with a brass horn, marigolds beside it"} />
               <h3 className={`display ${s.eventTitle}`}>{e.title}</h3>
               <p className="caps soft">{e.subtitle}</p>
               <div className={s.block}>
@@ -138,7 +159,7 @@ export function Events() {
               <p className={`soft ${s.note}`}>{e.note}</p>
               <div className="links">
                 <a className="link" href={mapUrl(e)} target="_blank" rel="noopener noreferrer">Open in maps</a>
-                <button className="link" onClick={() => downloadIcs([e], WHO)}>Add to calendar</button>
+                <CalendarLink event={e.id}>Add to calendar</CalendarLink>
               </div>
             </Reveal>
           );
@@ -198,6 +219,9 @@ export function Timeline() {
   );
 }
 
+/** Family to call or message, from couple.json. Online, one is shown once its phone number is filled in; the preview shows the blanks too. */
+const contacts = couple.contacts.filter((c) => c.phone || process.env.NODE_ENV === "development");
+
 export function Travel() {
   return (
     <section className={`section ${s.travelPage}`}>
@@ -210,6 +234,23 @@ export function Travel() {
             <p className={s.travelText}>{t.text}</p>
           </Reveal>
         ))}
+        {contacts.length > 0 && (
+          <Reveal className={`paper ${s.travel}`} delay={0.08}>
+            <span className="paper-face" />
+            <p className="caps kicker">Questions? Ask us</p>
+            {contacts.map((c) => (
+              <div className={s.contact} key={c.role + c.name}>
+                <p className={`display ${s.contactName}`}>{c.name || "Name to add"}</p>
+                <p className="soft">{c.role}</p>
+                <div className="links">
+                  <a className="link" href={`tel:${c.phone.replace(/[^+\d]/g, "")}`} aria-label={`Call ${c.name}`}>Call</a>
+                  <a className="link" href={`https://wa.me/${c.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Khulumbai! I have a question about the wedding of ${WHO}.`)}`}
+                    target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${c.name}`}>WhatsApp</a>
+                </div>
+              </div>
+            ))}
+          </Reveal>
+        )}
       </div>
       <img className={s.travelFlowers} src="/art/meadow.webp" alt="" />
     </section>
@@ -236,6 +277,7 @@ export function Rsvp() {
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [error, setError] = useState("");
   const [mine, setMine] = useState<Note | null>(null);
+  const [coming, setComing] = useState(true);
   async function submit(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const data = Object.fromEntries(new FormData(ev.currentTarget));
@@ -245,6 +287,7 @@ export function Rsvp() {
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Something went wrong");
       setMine(j.note ?? null);
+      setComing(data.attending === "yes");
       setState("done");
     } catch (e) {
       setError((e as Error).message);
@@ -265,7 +308,7 @@ export function Rsvp() {
           {state === "done" ? (
             <div className={s.thanks}>
               <img className={s.thanksArt} src="/art/fold-aronai.webp" alt="" />
-              <p className="lead">Thank you. An aronai is waiting for you.</p>
+              <p className="lead">{coming ? "Thank you. We look forward to seeing you." : "Thank you for telling us. You will be missed."}</p>
             </div>
           ) : (
             <form className={s.form} onSubmit={submit}>

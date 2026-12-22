@@ -7,7 +7,7 @@ var EMAIL_ME = true;   // an email to you for each reply
 
 function setup() {
   var book = SpreadsheetApp.getActive();
-  tab_(book, 'RSVP', ['When', 'Name', 'Coming', 'Guests with them', 'Note', 'Show']);
+  tab_(book, 'RSVP', ['When', 'Name', 'Coming', 'Guests with them', 'Note', 'Show', 'Hearts']);
   var t = tab_(book, 'Totals', ['', 'Number']);
   t.getRange(2, 1, 3, 2).setValues([
     ['People coming', '=COUNTIF(RSVP!C2:C,"yes")+SUMIF(RSVP!C2:C,"yes",RSVP!D2:D)'],
@@ -32,7 +32,8 @@ function doPost(e) {
     var key = PropertiesService.getScriptProperties().getProperty('KEY');
     if (!key || q.key !== key) out = { ok: false, error: 'wrong key' };
     else if (q.action === 'notes') out = { ok: true, notes: notes_() };
-    else if (q.action === 'rsvp') { add_(q.row); out = { ok: true }; }
+    else if (q.action === 'rsvp') { add_(q.row); out = { ok: true, hearts: 0 }; }
+    else if (q.action === 'heart') out = { ok: true, hearts: heart_(q.id, q.by) };
     else out = { ok: false, error: 'unknown action' };
   } catch (err) {
     out = { ok: false, error: String(err) };
@@ -69,11 +70,33 @@ function add_(r) {
   }
 }
 
+/** a heart given to a note (by 1) or taken back (by -1); the note is found by the moment it was sent */
+function heart_(id, by) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(12000);
+  try {
+    var s = SpreadsheetApp.getActive().getSheetByName('RSVP');
+    var n = s.getLastRow() - 1, at = new Date(id).getTime();
+    var whens = n > 0 ? s.getRange(2, 1, n, 1).getValues() : [];
+    for (var i = 0; i < n; i++) {
+      if (Math.abs(new Date(whens[i][0]).getTime() - at) > 5) continue;
+      var cell = s.getRange(i + 2, 7);
+      var hearts = Math.max(0, (Number(cell.getValues()[0][0]) || 0) + (by < 0 ? -1 : 1));
+      cell.setValue(hearts);
+      SpreadsheetApp.flush();
+      return hearts;
+    }
+    throw new Error('no such note');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function notes_() {
   var s = SpreadsheetApp.getActive().getSheetByName('RSVP');
   if (s.getLastRow() < 2) return [];
-  return s.getRange(2, 1, s.getLastRow() - 1, 6).getValues()
+  return s.getRange(2, 1, s.getLastRow() - 1, 7).getValues()
     .filter(function (r) { return r[5] === true && r[1] !== '' && r[4] !== ''; })
     .reverse().slice(0, 200)
-    .map(function (r) { return { created_at: new Date(r[0]).toISOString(), name: String(r[1]), message: String(r[4]) }; });
+    .map(function (r) { return { created_at: new Date(r[0]).toISOString(), name: String(r[1]), message: String(r[4]), hearts: Number(r[6]) || 0 }; });
 }

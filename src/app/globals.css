@@ -65,7 +65,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   background-size: 100% 1200px, 256px;
   background-repeat: no-repeat, repeat;
   background-blend-mode: normal, multiply;
-  overflow: hidden;
+  overflow: hidden; overflow: clip;   /* clip: cannot be slid sideways when a field or button is brought into view */
   box-shadow: 0 0 60px rgb(80 50 20 / .18);
 }
 
@@ -114,18 +114,25 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* one woven aronai ribbon, used sparingly (under the hero, above the footer) */
 .band {
-  height: 30px;
-  background-image: url(/art/band-scarlet.webp);
-  background-size: auto 100%;
-  background-repeat: repeat-x;
-  box-shadow: 0 2px 4px rgb(60 30 10 / .18), 0 8px 18px rgb(60 30 10 / .1);
-  position: relative;
-  z-index: 3;
+  --w: 1;   /* how much is woven, 0 to 1 (Band in Sections.tsx) */
+  height: 30px; position: relative; z-index: 3;
+  box-shadow: 0 2px 4px rgb(60 30 10 / calc(.18 * var(--w))), 0 8px 18px rgb(60 30 10 / calc(.1 * var(--w)));
+  /* the long threads, stretched on the loom before the cloth is woven */
+  background: repeating-linear-gradient(180deg, rgb(15 122 74 / .8) 0 1px, transparent 1px 3px, rgb(185 138 58 / .8) 3px 4px, transparent 4px 6px);
 }
-.band--emerald { background-image: url(/art/band-emerald.webp); }
-.band--navy { background-image: url(/art/band-navy.webp); }
-.band--yellow { background-image: url(/art/band-yellow.webp); }
-.band--magenta { background-image: url(/art/band-magenta.webp); }
+.band-cloth {
+  --edge: calc(var(--w) * (100% + 110px));
+  position: absolute; inset: 0; background: url(/art/band-scarlet.webp) 0 0 / auto 100% repeat-x;
+  /* finished cloth, and ahead of it single cross threads, not yet beaten close */
+  mask-image: linear-gradient(90deg, #000 calc(var(--edge) - 110px), transparent 0),
+    linear-gradient(90deg, #000 calc(var(--edge) - 50px), rgb(0 0 0 / .5) var(--edge), transparent 0),
+    repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 6px);
+  mask-composite: add, intersect, add;
+}
+.band--emerald .band-cloth { background-image: url(/art/band-emerald.webp); }
+.band--navy .band-cloth { background-image: url(/art/band-navy.webp); }
+.band--yellow .band-cloth { background-image: url(/art/band-yellow.webp); }
+.band--magenta .band-cloth { background-image: url(/art/band-magenta.webp); }
 
 /* ---------------------------------------------------------------- actions */
 /* the quiet default: caps text on a gold hairline */

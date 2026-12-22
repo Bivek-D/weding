@@ -36,6 +36,8 @@ Same card as the reference (depth, typography roles, components), retold through
 - Whether to reuse any of the user's mockups (doors, badge, curtains, altar, couple).
 
 ## Log
+- 2026-12-22 (17) the aronai bands weave themselves when first scrolled to (`Band`, `.band-cloth` mask, `--w`); hearts on guests' notes (`Notes.tsx`, PATCH `api/rsvp`, column Hearts in the sheet; hidden while the sheet runs the older script). Contacts show blanks in the preview only.
+- 2026-12-22 (16) reception is music only (no kham, siphung or Bagurumba) and guests are not given aronai: wording changed throughout; the reception shows a gramophone (`render_music.py`: gramophone, step-music) and the arrival a plain cup of tea. Calendar: Google Calendar link, or `/api/calendar` with reminders on Apple devices; Save the date is one all-day entry. Call and WhatsApp contacts under Travel, from `contacts` in couple.json (empty until the family gives numbers).
 - 2026-12-22 (15) a looping song: any mp3 dropped in `public/music` plays from the opening tap, with an on/off button (`Song.tsx`, found by `app/page.tsx`; no file, no button). In the working copy `site/public/music` is a junction to `weding/public/music`, so there is one folder.
 - 2026-12-22 (14) the RSVP's "A note for us" is public: notes show as comments under the RSVP form (`Notes.tsx`, GET and POST `api/rsvp`), no separate wishes page. Replies are kept by `lib/store.ts`: Google Sheet (`docs/google-sheet.gs`, steps in `docs/RSVP-SETUP.md`), Supabase, or a local file.
 - 2026-12-22 (13) both events carry the couple's own map pin (`pin` in couple.json, from their link maps.app.goo.gl/v4R5XZFCwhmDJKoA7), used by Open in maps and the calendar files.

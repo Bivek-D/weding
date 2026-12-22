@@ -22,7 +22,7 @@ export default function Song({ src }: { src: string }) {
       const from = performance.now();
       const rise = () => {
         const k = Math.min((performance.now() - from) / 3000, 1);
-        a.volume = 0.7 * k;
+        a.volume = k;
         if (k < 1) setTimeout(rise, 60);
       };
       rise();

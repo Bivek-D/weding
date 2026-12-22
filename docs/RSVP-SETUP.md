@@ -24,10 +24,21 @@ site will tell guests that their reply could not be saved.
 
 Never put the key in a file that goes to GitHub. `.env.local` is already left out.
 
+## When the script changes
+
+If you set this up before and `google-sheet.gs` is newer (hearts were added on 22 Dec 2026):
+
+1. In Apps Script, replace everything with the new `google-sheet.gs` and save.
+2. Run **setup** once more. It keeps your replies and your key, and adds what is new.
+3. **Deploy > Manage deployments > pencil > Version: New version > Deploy**. The URL and key stay the same.
+
+Until then the page works as before, only without the hearts.
+
 ## Using it
 
 - **RSVP** tab: every reply. Add rows yourself for guests who phone.
 - Notes appear on the page straight away. Untick **Show** to take one off (it goes within a minute or two); tick it to bring it back.
+- **Hearts** column: how many hearts guests gave a note. The page counts them; no need to type there.
 - **Totals** tab: how many people are coming.
 - To share it with family, share the sheet as you would any other.
 - To stop the emails, change `EMAIL_ME` to `false` in the script, then **Deploy > Manage deployments > Edit > New version**.
